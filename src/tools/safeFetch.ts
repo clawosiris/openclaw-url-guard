@@ -7,7 +7,7 @@ function blockedResponse(hostname: string | null, reason: string): Record<string
   return {
     error: 'URL blocked by policy',
     hostname: hostname ?? 'unknown',
-    reason
+    reason,
   };
 }
 
@@ -19,7 +19,7 @@ function logBlockedUrl(ctx: ToolContext, hostname: string | null, reason: string
 
   ctx.logger?.warn?.('safe_web_fetch blocked URL', {
     hostname: hostname ?? 'unknown',
-    reason
+    reason,
   });
 }
 
@@ -30,9 +30,9 @@ export const safeWebFetchTool: ToolDefinition = {
     type: 'object',
     required: ['url'],
     properties: {
-      url: { type: 'string', format: 'uri' }
+      url: { type: 'string', format: 'uri' },
     },
-    additionalProperties: true
+    additionalProperties: true,
   },
   handler: async (params: Record<string, unknown>, ctx: ToolContext): Promise<unknown> => {
     const input = params as WebFetchParams;
@@ -61,5 +61,5 @@ export const safeWebFetchTool: ToolDefinition = {
     }
 
     return ctx.runtime.tools.invoke('web_fetch', params);
-  }
+  },
 };

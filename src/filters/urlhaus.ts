@@ -11,9 +11,9 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
     const response = await fetch(URLHAUS_LOOKUP_ENDPOINT, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'
+        'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body
+      body,
     });
 
     if (!response.ok) {
@@ -29,7 +29,7 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
     const listed = payload.query_status === 'ok' || payload.url_status === 'online';
     return {
       listed,
-      reason: listed ? payload.threat ?? 'listed by URLhaus' : undefined
+      reason: listed ? (payload.threat ?? 'listed by URLhaus') : undefined,
     };
   } catch {
     return { listed: false, reason: 'urlhaus lookup unavailable' };

@@ -8,7 +8,7 @@ const plugin: PluginDefinition = {
   name: '@llnvd/openclaw-url-guard',
   version: pkg.version,
   tools: [safeWebFetchTool, safeWebSearchTool],
-  configSchema
+  configSchema,
 };
 
 export default plugin;

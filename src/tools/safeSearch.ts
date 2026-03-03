@@ -36,7 +36,7 @@ function filterResults(
       const hostname = extractHostname(url);
       ctx.logger?.info?.('safe_web_search filtered result', {
         hostname: hostname ?? 'unknown',
-        reason: getBlockReason(url, config)
+        reason: getBlockReason(url, config),
       });
     }
 
@@ -49,7 +49,7 @@ export const safeWebSearchTool: ToolDefinition = {
   description: 'Search web content (results filtered by security policy)',
   parameters: {
     type: 'object',
-    additionalProperties: true
+    additionalProperties: true,
   },
   handler: async (params: Record<string, unknown>, ctx: ToolContext): Promise<unknown> => {
     const config = normalizeConfig(ctx.config);
@@ -67,10 +67,10 @@ export const safeWebSearchTool: ToolDefinition = {
       const resultContainer = nativeResult as Record<string, unknown>;
       return {
         ...resultContainer,
-        results: filterResults(resultContainer.results as SearchResultLike[], config, ctx)
+        results: filterResults(resultContainer.results as SearchResultLike[], config, ctx),
       };
     }
 
     return nativeResult;
-  }
+  },
 };

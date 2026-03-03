@@ -29,7 +29,7 @@ describe('isAllowed', () => {
   it('supports allowlist mode', () => {
     const config: UrlGuardConfig = {
       mode: 'allowlist',
-      allowlist: ['*.example.com', 'docs.python.org']
+      allowlist: ['*.example.com', 'docs.python.org'],
     };
 
     expect(isAllowed('https://api.example.com/path', config)).toBe(true);
@@ -40,7 +40,7 @@ describe('isAllowed', () => {
   it('supports blocklist mode', () => {
     const config: UrlGuardConfig = {
       mode: 'blocklist',
-      blocklist: ['bad.example.com', '*.malware.test']
+      blocklist: ['bad.example.com', '*.malware.test'],
     };
 
     expect(isAllowed('https://good.example.com', config)).toBe(true);
@@ -52,7 +52,7 @@ describe('isAllowed', () => {
     const config: UrlGuardConfig = {
       mode: 'hybrid',
       allowlist: ['*.example.com'],
-      blocklist: ['blocked.example.com']
+      blocklist: ['blocked.example.com'],
     };
 
     expect(isAllowed('https://ok.example.com', config)).toBe(true);
