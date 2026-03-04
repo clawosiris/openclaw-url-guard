@@ -52,12 +52,16 @@ plugins:
         - "*.example.com"
       threatFeeds:
         urlhaus: true
+        mode: fail-open
 ```
 
 Behavior notes:
 
 - URLhaus is queried only after local allow/block policy permits the URL.
-- If URLhaus lookup fails, fetch is not blocked solely for feed unavailability.
+- URLhaus checks apply to `safe_web_fetch` only (`safe_web_search` does not call URLhaus).
+- If URLhaus lookup fails:
+  - `threatFeeds.mode: fail-open` allows the fetch.
+  - `threatFeeds.mode: fail-closed` blocks the fetch.
 - If URLhaus indicates listing, fetch is blocked with feed-provided reason.
 
 ## 5. Optional Logging

@@ -58,6 +58,12 @@ export const safeWebFetchTool: ToolDefinition = {
         logBlockedUrl(ctx, hostname, reason);
         return blockedResponse(hostname, reason);
       }
+
+      if (threat.unavailable && config.threatFeeds.mode === 'fail-closed') {
+        const reason = threat.reason ?? 'urlhaus lookup unavailable';
+        logBlockedUrl(ctx, hostname, reason);
+        return blockedResponse(hostname, reason);
+      }
     }
 
     return ctx.runtime.tools.invoke('web_fetch', params);

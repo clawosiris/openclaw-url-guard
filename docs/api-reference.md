@@ -43,6 +43,7 @@ Top-level properties:
 - `allowlist: string[]`
 - `blocklist: string[]`
 - `threatFeeds.urlhaus: boolean`
+- `threatFeeds.mode: 'fail-open' | 'fail-closed'`
 - `logging.enabled: boolean`
 - `logging.logBlocked: boolean`
 
@@ -108,6 +109,7 @@ Returns a human-readable reason such as:
 ```ts
 interface UrlhausLookupResult {
   listed: boolean;
+  unavailable: boolean;
   reason?: string;
 }
 ```
@@ -119,7 +121,7 @@ lookupUrlhaus(url: string): Promise<UrlhausLookupResult>
 ```
 
 Performs POST lookup against URLhaus API (`https://urlhaus-api.abuse.ch/v1/url/`).
-Returns `listed: false` with a reason when lookup fails.
+Returns `unavailable: true` with a reason when lookup fails.
 
 ## `src/tools/safeFetch.ts`
 
@@ -138,8 +140,9 @@ Handler behavior:
 1. validate URL param exists
 2. apply local allow/block mode checks
 3. optional URLhaus check if enabled
-4. invoke native `web_fetch` if allowed
-5. return structured block response if denied
+4. on URLhaus failure, applies `threatFeeds.mode` (`fail-open` or `fail-closed`)
+5. invoke native `web_fetch` if allowed
+6. return structured block response if denied
 
 Block response shape:
 
@@ -182,6 +185,7 @@ type UrlGuardMode = 'allowlist' | 'blocklist' | 'hybrid';
 ```ts
 interface ThreatFeedsConfig {
   urlhaus?: boolean;
+  mode?: 'fail-open' | 'fail-closed';
 }
 ```
 

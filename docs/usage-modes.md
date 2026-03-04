@@ -118,3 +118,10 @@ Common `reason` values:
 - `not in allowlist`
 - `in blocklist`
 - URLhaus threat reason (when enabled)
+
+## Threat Feed Failure Modes (`safe_web_fetch`)
+
+When `threatFeeds.urlhaus: true`, URLhaus runs only after local policy allows the URL.
+
+- `threatFeeds.mode: fail-open` (default): if URLhaus lookup fails, fetch proceeds.
+- `threatFeeds.mode: fail-closed`: if URLhaus lookup fails, fetch is blocked.

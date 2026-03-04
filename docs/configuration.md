@@ -11,6 +11,7 @@ interface UrlGuardConfig {
   blocklist?: string[];
   threatFeeds?: {
     urlhaus?: boolean;
+    mode?: 'fail-open' | 'fail-closed';
   };
   logging?: {
     enabled?: boolean;
@@ -29,6 +30,7 @@ allowlist: []
 blocklist: []
 threatFeeds:
   urlhaus: false
+  mode: fail-open
 logging:
   enabled: false
   logBlocked: true
@@ -76,6 +78,7 @@ Allowed top-level keys:
 - `allowlist`
 - `blocklist`
 - `threatFeeds.urlhaus`
+- `threatFeeds.mode`
 - `logging.enabled`
 - `logging.logBlocked`
 
@@ -121,7 +124,13 @@ plugins:
         - gist.github.com
       threatFeeds:
         urlhaus: true
+        mode: fail-closed
       logging:
         enabled: true
         logBlocked: true
 ```
+
+`threatFeeds.mode` controls URLhaus failure behavior:
+
+- `fail-open` (default): allow fetch when URLhaus lookup fails.
+- `fail-closed`: block fetch when URLhaus lookup fails.

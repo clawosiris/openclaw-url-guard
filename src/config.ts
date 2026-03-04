@@ -14,6 +14,7 @@ const DEFAULT_CONFIG: UrlGuardConfig = {
   blocklist: [],
   threatFeeds: {
     urlhaus: false,
+    mode: 'fail-open',
   },
   logging: {
     enabled: false,
@@ -43,6 +44,10 @@ export const configSchema = {
       additionalProperties: false,
       properties: {
         urlhaus: { type: 'boolean' },
+        mode: {
+          type: 'string',
+          enum: ['fail-open', 'fail-closed'],
+        },
       },
     },
     logging: {
@@ -75,6 +80,7 @@ export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardCon
     blocklist: normalizePatternList(source.blocklist ?? DEFAULT_CONFIG.blocklist),
     threatFeeds: {
       urlhaus: source.threatFeeds?.urlhaus ?? DEFAULT_CONFIG.threatFeeds?.urlhaus,
+      mode: source.threatFeeds?.mode ?? DEFAULT_CONFIG.threatFeeds?.mode,
     },
     logging: {
       enabled: source.logging?.enabled ?? DEFAULT_CONFIG.logging?.enabled,

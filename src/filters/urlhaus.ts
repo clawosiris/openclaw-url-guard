@@ -1,5 +1,6 @@
 export interface UrlhausLookupResult {
   listed: boolean;
+  unavailable: boolean;
   reason?: string;
 }
 
@@ -17,7 +18,11 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
     });
 
     if (!response.ok) {
-      return { listed: false, reason: `urlhaus lookup failed (${response.status})` };
+      return {
+        listed: false,
+        unavailable: true,
+        reason: `urlhaus lookup failed (${response.status})`,
+      };
     }
 
     const payload = (await response.json()) as {
@@ -29,9 +34,10 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
     const listed = payload.query_status === 'ok' || payload.url_status === 'online';
     return {
       listed,
+      unavailable: false,
       reason: listed ? (payload.threat ?? 'listed by URLhaus') : undefined,
     };
   } catch {
-    return { listed: false, reason: 'urlhaus lookup unavailable' };
+    return { listed: false, unavailable: true, reason: 'urlhaus lookup unavailable' };
   }
 }

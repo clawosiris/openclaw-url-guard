@@ -1,7 +1,9 @@
 export type UrlGuardMode = 'allowlist' | 'blocklist' | 'hybrid';
+export type ThreatFeedMode = 'fail-open' | 'fail-closed';
 
 export interface ThreatFeedsConfig {
   urlhaus?: boolean;
+  mode?: ThreatFeedMode;
 }
 
 export interface LoggingConfig {
