@@ -1,5 +1,79 @@
 export type UrlGuardMode = 'allowlist' | 'blocklist' | 'hybrid';
 export type ThreatFeedMode = 'fail-open' | 'fail-closed';
+export type TrustScore =
+  | -10
+  | -9
+  | -8
+  | -7
+  | -6
+  | -5
+  | -4
+  | -3
+  | -2
+  | -1
+  | 0
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10;
+
+export interface ScoreSource {
+  score: number;
+  source: string;
+  reason?: string;
+}
+
+export interface ScoringRule {
+  domain: string;
+  score: number;
+  reason?: string;
+}
+
+export interface ScoringFeedScores {
+  urlhaus?: {
+    online?: number;
+    offline?: number;
+  };
+  spamhaus?: {
+    botnet_cc?: number;
+    phishing_domain?: number;
+    spammer_domain?: number;
+    abused_redirector?: number;
+    'abused_legit_*'?: number;
+  };
+}
+
+export interface ScoringConfig {
+  enabled?: boolean;
+  defaultScore?: number;
+  minScore?: number;
+  rules?: ScoringRule[];
+  feedScores?: ScoringFeedScores;
+}
+
+export interface FeedSignal {
+  feed: 'urlhaus' | 'spamhaus';
+  category: string;
+  reason?: string;
+}
+
+export interface FeedResults {
+  signals?: FeedSignal[];
+  unavailable?: boolean;
+  reason?: string;
+}
+
+export interface ScoreResult {
+  finalScore: number;
+  sources: ScoreSource[];
+  allowed: boolean;
+}
 
 export interface ThreatFeedsConfig {
   urlhaus?: boolean;
@@ -16,6 +90,7 @@ export interface UrlGuardConfig {
   allowlist?: string[];
   blocklist?: string[];
   threatFeeds?: ThreatFeedsConfig;
+  scoring?: ScoringConfig;
   logging?: LoggingConfig;
 }
 

@@ -1,26 +1,86 @@
 import { normalizeConfig } from '../config';
 import { extractHostname, getBlockReason, isAllowed } from '../filters/matcher';
 import { lookupUrlhaus } from '../filters/urlhaus';
-import type { ToolDefinition, ToolContext, UrlGuardConfig, WebFetchParams } from '../types';
+import { calculateScore } from '../scoring/engine';
+import type {
+  FeedResults,
+  ScoreResult,
+  ToolDefinition,
+  ToolContext,
+  UrlGuardConfig,
+  WebFetchParams,
+} from '../types';
 
-function blockedResponse(hostname: string | null, reason: string): Record<string, string> {
-  return {
+function blockedResponse(
+  hostname: string | null,
+  reason: string,
+  scoreResult?: ScoreResult
+): Record<string, string | number | unknown[]> {
+  const response: Record<string, string | number | unknown[]> = {
     error: 'URL blocked by policy',
     hostname: hostname ?? 'unknown',
     reason,
   };
+
+  if (scoreResult) {
+    response.score = scoreResult.finalScore;
+    response.scoreSources = scoreResult.sources;
+  }
+
+  return response;
 }
 
-function logBlockedUrl(ctx: ToolContext, hostname: string | null, reason: string): void {
+function logBlockedUrl(
+  ctx: ToolContext,
+  hostname: string | null,
+  reason: string,
+  scoreResult?: ScoreResult
+): void {
   const config = normalizeConfig(ctx.config as UrlGuardConfig | undefined);
   if (!config.logging?.enabled || !config.logging.logBlocked) {
     return;
   }
 
-  ctx.logger?.warn?.('safe_web_fetch blocked URL', {
+  const logData: Record<string, unknown> = {
     hostname: hostname ?? 'unknown',
     reason,
+  };
+
+  if (scoreResult) {
+    logData.score = scoreResult.finalScore;
+    logData.scoreSources = scoreResult.sources;
+  }
+
+  ctx.logger?.warn?.('safe_web_fetch blocked URL', logData);
+}
+
+function logSuspiciousUrl(
+  ctx: ToolContext,
+  hostname: string | null,
+  scoreResult: ScoreResult
+): void {
+  const config = normalizeConfig(ctx.config as UrlGuardConfig | undefined);
+  if (!config.logging?.enabled) {
+    return;
+  }
+
+  if (scoreResult.finalScore > -3 || scoreResult.finalScore < -6) {
+    return;
+  }
+
+  ctx.logger?.warn?.('safe_web_fetch suspicious URL allowed', {
+    hostname: hostname ?? 'unknown',
+    score: scoreResult.finalScore,
+    scoreSources: scoreResult.sources,
   });
+}
+
+function buildFeedResults(urlhausResult: Awaited<ReturnType<typeof lookupUrlhaus>>): FeedResults {
+  return {
+    signals: urlhausResult.feedSignals,
+    unavailable: urlhausResult.unavailable,
+    reason: urlhausResult.reason,
+  };
 }
 
 export const safeWebFetchTool: ToolDefinition = {
@@ -44,6 +104,29 @@ export const safeWebFetchTool: ToolDefinition = {
 
     const config = normalizeConfig(ctx.config);
     const hostname = extractHostname(url);
+
+    if (config.scoring?.enabled) {
+      const preFeedScore = calculateScore(url, config);
+      if (preFeedScore.finalScore >= 7 && preFeedScore.allowed) {
+        return ctx.runtime.tools.invoke('web_fetch', params);
+      }
+
+      let feedResults: FeedResults | undefined;
+      if (config.threatFeeds?.urlhaus) {
+        const threat = await lookupUrlhaus(url);
+        feedResults = buildFeedResults(threat);
+      }
+
+      const scoreResult = calculateScore(url, config, feedResults);
+      if (!scoreResult.allowed) {
+        const reason = `trust score ${scoreResult.finalScore} below minimum ${config.scoring.minScore}`;
+        logBlockedUrl(ctx, hostname, reason, scoreResult);
+        return blockedResponse(hostname, reason, scoreResult);
+      }
+
+      logSuspiciousUrl(ctx, hostname, scoreResult);
+      return ctx.runtime.tools.invoke('web_fetch', params);
+    }
 
     if (!isAllowed(url, config)) {
       const reason = getBlockReason(url, config);

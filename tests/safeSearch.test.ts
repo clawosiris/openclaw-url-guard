@@ -40,4 +40,41 @@ describe('safeWebSearchTool threat feed behavior', () => {
     expect(result).toEqual([{ url: 'https://docs.python.org/3/' }]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('filters by trust score when scoring is enabled', async () => {
+    const invokeMock = vi
+      .fn()
+      .mockResolvedValue([
+        { url: 'https://trusted.example' },
+        { url: 'https://risky.example' },
+        { url: 'https://neutral.example' },
+      ]);
+    const ctx: ToolContext = {
+      config: {
+        mode: 'allowlist',
+        allowlist: [],
+        scoring: {
+          enabled: true,
+          defaultScore: 0,
+          minScore: -6,
+          rules: [
+            { domain: 'trusted.example', score: 8 },
+            { domain: 'risky.example', score: -8 },
+          ],
+        },
+      },
+      runtime: {
+        tools: {
+          invoke: invokeMock,
+        },
+      },
+    };
+
+    const result = await safeWebSearchTool.handler({}, ctx);
+
+    expect(result).toEqual([
+      { url: 'https://trusted.example' },
+      { url: 'https://neutral.example' },
+    ]);
+  });
 });

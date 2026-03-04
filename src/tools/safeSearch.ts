@@ -1,5 +1,6 @@
 import { normalizeConfig } from '../config';
 import { extractHostname, getBlockReason, isAllowed } from '../filters/matcher';
+import { calculateScore } from '../scoring/engine';
 import type { ToolContext, ToolDefinition, UrlGuardConfig } from '../types';
 
 interface SearchResultLike {
@@ -25,10 +26,41 @@ function filterResults(
   config: UrlGuardConfig,
   ctx: ToolContext
 ): SearchResultLike[] {
+  const scoringEnabled = config.scoring?.enabled ?? false;
+
   return results.filter((result) => {
     const url = getResultUrl(result);
     if (!url) {
       return true;
+    }
+
+    if (scoringEnabled) {
+      const scoreResult = calculateScore(url, config);
+      const hostname = extractHostname(url);
+
+      if (!scoreResult.allowed && config.logging?.enabled && config.logging.logBlocked) {
+        ctx.logger?.info?.('safe_web_search filtered result', {
+          hostname: hostname ?? 'unknown',
+          reason: `trust score ${scoreResult.finalScore} below minimum ${config.scoring?.minScore}`,
+          score: scoreResult.finalScore,
+          scoreSources: scoreResult.sources,
+        });
+      }
+
+      if (
+        scoreResult.allowed &&
+        scoreResult.finalScore >= -6 &&
+        scoreResult.finalScore <= -3 &&
+        config.logging?.enabled
+      ) {
+        ctx.logger?.warn?.('safe_web_search suspicious result allowed', {
+          hostname: hostname ?? 'unknown',
+          score: scoreResult.finalScore,
+          scoreSources: scoreResult.sources,
+        });
+      }
+
+      return scoreResult.allowed;
     }
 
     const allowed = isAllowed(url, config);

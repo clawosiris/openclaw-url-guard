@@ -53,11 +53,40 @@ URLhaus behavior:
   - `fail-open`: allow request
   - `fail-closed`: block request
 
+## Trust Scoring (Issue #3)
+
+Optional trust scoring replaces binary allow/block with a score range from `+10` to `-10`.
+
+- `+10` to `+7`: Trusted (always allow, skips threat feed checks)
+- `+6` to `+3`: Preferred (allow, still check threat feeds)
+- `+2` to `-2`: Neutral
+- `-3` to `-6`: Suspicious (allow with warning when logging is enabled)
+- `-7` to `-9`: Risky (blocked by default)
+- `-10`: Forbidden (always blocked)
+
+Scoring is disabled by default for backward compatibility. Enable it with:
+
+```yaml
+plugins:
+  - name: "@llnvd/openclaw-url-guard"
+    config:
+      mode: allowlist
+      scoring:
+        enabled: true
+        defaultScore: 0
+        minScore: -6
+        rules:
+          - domain: github.com
+            score: 8
+            reason: trusted source
+```
+
 ## Documentation
 
 - [Documentation Index](./docs/README.md)
 - [API Reference](./docs/api-reference.md)
 - [Configuration](./docs/configuration.md)
+- [Trust Scoring](./docs/scoring.md)
 - [Usage Modes](./docs/usage-modes.md)
 - [OpenClaw Integration](./docs/openclaw-integration.md)
 

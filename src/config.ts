@@ -16,6 +16,25 @@ const DEFAULT_CONFIG: UrlGuardConfig = {
     urlhaus: false,
     mode: 'fail-open',
   },
+  scoring: {
+    enabled: false,
+    defaultScore: 0,
+    minScore: -6,
+    rules: [],
+    feedScores: {
+      urlhaus: {
+        online: -10,
+        offline: -7,
+      },
+      spamhaus: {
+        botnet_cc: -10,
+        phishing_domain: -10,
+        spammer_domain: -8,
+        'abused_legit_*': -6,
+        abused_redirector: -4,
+      },
+    },
+  },
   logging: {
     enabled: false,
     logBlocked: true,
@@ -50,6 +69,53 @@ export const configSchema = {
         },
       },
     },
+    scoring: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        enabled: { type: 'boolean' },
+        defaultScore: { type: 'number', minimum: -10, maximum: 10 },
+        minScore: { type: 'number', minimum: -10, maximum: 10 },
+        rules: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['domain', 'score'],
+            properties: {
+              domain: { type: 'string' },
+              score: { type: 'number', minimum: -10, maximum: 10 },
+              reason: { type: 'string' },
+            },
+          },
+        },
+        feedScores: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            urlhaus: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                online: { type: 'number', minimum: -10, maximum: 10 },
+                offline: { type: 'number', minimum: -10, maximum: 10 },
+              },
+            },
+            spamhaus: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                botnet_cc: { type: 'number', minimum: -10, maximum: 10 },
+                phishing_domain: { type: 'number', minimum: -10, maximum: 10 },
+                spammer_domain: { type: 'number', minimum: -10, maximum: 10 },
+                abused_redirector: { type: 'number', minimum: -10, maximum: 10 },
+                'abused_legit_*': { type: 'number', minimum: -10, maximum: 10 },
+              },
+            },
+          },
+        },
+      },
+    },
     logging: {
       type: 'object',
       additionalProperties: false,
@@ -60,6 +126,14 @@ export const configSchema = {
     },
   },
 } as const;
+
+function clampScore(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  return Math.max(-10, Math.min(10, Math.round(value)));
+}
 
 function normalizePatternList(values: string[] | undefined): string[] {
   if (!values) {
@@ -73,6 +147,9 @@ function normalizePatternList(values: string[] | undefined): string[] {
 
 export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardConfig {
   const source = config ?? DEFAULT_CONFIG;
+  const defaultScoring = DEFAULT_CONFIG.scoring;
+  const sourceScoring = source.scoring;
+  const sourceRules = sourceScoring?.rules ?? defaultScoring?.rules ?? [];
 
   return {
     mode: source.mode ?? DEFAULT_CONFIG.mode,
@@ -81,6 +158,59 @@ export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardCon
     threatFeeds: {
       urlhaus: source.threatFeeds?.urlhaus ?? DEFAULT_CONFIG.threatFeeds?.urlhaus,
       mode: source.threatFeeds?.mode ?? DEFAULT_CONFIG.threatFeeds?.mode,
+    },
+    scoring: {
+      enabled: sourceScoring?.enabled ?? defaultScoring?.enabled,
+      defaultScore: clampScore(sourceScoring?.defaultScore ?? defaultScoring?.defaultScore ?? 0),
+      minScore: clampScore(sourceScoring?.minScore ?? defaultScoring?.minScore ?? -6),
+      rules: sourceRules
+        .map((rule) => ({
+          domain: rule.domain.trim().toLowerCase(),
+          score: clampScore(rule.score),
+          reason: rule.reason,
+        }))
+        .filter((rule) => rule.domain.length > 0),
+      feedScores: {
+        urlhaus: {
+          online: clampScore(
+            sourceScoring?.feedScores?.urlhaus?.online ??
+              defaultScoring?.feedScores?.urlhaus?.online ??
+              -10
+          ),
+          offline: clampScore(
+            sourceScoring?.feedScores?.urlhaus?.offline ??
+              defaultScoring?.feedScores?.urlhaus?.offline ??
+              -7
+          ),
+        },
+        spamhaus: {
+          botnet_cc: clampScore(
+            sourceScoring?.feedScores?.spamhaus?.botnet_cc ??
+              defaultScoring?.feedScores?.spamhaus?.botnet_cc ??
+              -10
+          ),
+          phishing_domain: clampScore(
+            sourceScoring?.feedScores?.spamhaus?.phishing_domain ??
+              defaultScoring?.feedScores?.spamhaus?.phishing_domain ??
+              -10
+          ),
+          spammer_domain: clampScore(
+            sourceScoring?.feedScores?.spamhaus?.spammer_domain ??
+              defaultScoring?.feedScores?.spamhaus?.spammer_domain ??
+              -8
+          ),
+          abused_redirector: clampScore(
+            sourceScoring?.feedScores?.spamhaus?.abused_redirector ??
+              defaultScoring?.feedScores?.spamhaus?.abused_redirector ??
+              -4
+          ),
+          'abused_legit_*': clampScore(
+            sourceScoring?.feedScores?.spamhaus?.['abused_legit_*'] ??
+              defaultScoring?.feedScores?.spamhaus?.['abused_legit_*'] ??
+              -6
+          ),
+        },
+      },
     },
     logging: {
       enabled: source.logging?.enabled ?? DEFAULT_CONFIG.logging?.enabled,

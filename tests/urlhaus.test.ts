@@ -49,6 +49,40 @@ describe('lookupUrlhaus', () => {
     );
   });
 
+  it('adds feed signals for URLhaus status and Spamhaus DBL category', async () => {
+    const fetchMock = vi.mocked(globalThis.fetch);
+    fetchMock.mockResolvedValue(
+      mockUrlhausResponse(true, 200, {
+        query_status: 'ok',
+        url_status: 'online',
+        threat: 'malware_download',
+        blacklists: {
+          spamhaus_dbl: 'phishing_domain',
+        },
+      })
+    );
+
+    const result = await lookupUrlhaus('https://bad.example/payload');
+
+    expect(result).toEqual({
+      listed: true,
+      unavailable: false,
+      reason: 'malware_download',
+      feedSignals: [
+        {
+          feed: 'urlhaus',
+          category: 'online',
+          reason: 'malware_download',
+        },
+        {
+          feed: 'spamhaus',
+          category: 'phishing_domain',
+          reason: 'spamhaus_dbl phishing_domain',
+        },
+      ],
+    });
+  });
+
   it('marks URL as not listed when URLhaus returns no match', async () => {
     const fetchMock = vi.mocked(globalThis.fetch);
     fetchMock.mockResolvedValue(mockUrlhausResponse(true, 200, { query_status: 'no_results' }));

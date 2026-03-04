@@ -13,6 +13,29 @@ interface UrlGuardConfig {
     urlhaus?: boolean;
     mode?: 'fail-open' | 'fail-closed';
   };
+  scoring?: {
+    enabled?: boolean;
+    defaultScore?: number; // -10..10
+    minScore?: number; // -10..10
+    rules?: Array<{
+      domain: string;
+      score: number; // -10..10
+      reason?: string;
+    }>;
+    feedScores?: {
+      urlhaus?: {
+        online?: number;
+        offline?: number;
+      };
+      spamhaus?: {
+        botnet_cc?: number;
+        phishing_domain?: number;
+        spammer_domain?: number;
+        abused_redirector?: number;
+        'abused_legit_*'?: number;
+      };
+    };
+  };
   logging?: {
     enabled?: boolean;
     logBlocked?: boolean;
@@ -31,6 +54,21 @@ blocklist: []
 threatFeeds:
   urlhaus: false
   mode: fail-open
+scoring:
+  enabled: false
+  defaultScore: 0
+  minScore: -6
+  rules: []
+  feedScores:
+    urlhaus:
+      online: -10
+      offline: -7
+    spamhaus:
+      botnet_cc: -10
+      phishing_domain: -10
+      spammer_domain: -8
+      abused_legit_*: -6
+      abused_redirector: -4
 logging:
   enabled: false
   logBlocked: true
@@ -79,6 +117,19 @@ Allowed top-level keys:
 - `blocklist`
 - `threatFeeds.urlhaus`
 - `threatFeeds.mode`
+- `scoring.enabled`
+- `scoring.defaultScore`
+- `scoring.minScore`
+- `scoring.rules[].domain`
+- `scoring.rules[].score`
+- `scoring.rules[].reason`
+- `scoring.feedScores.urlhaus.online`
+- `scoring.feedScores.urlhaus.offline`
+- `scoring.feedScores.spamhaus.botnet_cc`
+- `scoring.feedScores.spamhaus.phishing_domain`
+- `scoring.feedScores.spamhaus.spammer_domain`
+- `scoring.feedScores.spamhaus.abused_legit_*`
+- `scoring.feedScores.spamhaus.abused_redirector`
 - `logging.enabled`
 - `logging.logBlocked`
 
@@ -134,3 +185,26 @@ plugins:
 
 - `fail-open` (default): allow fetch when URLhaus lookup fails.
 - `fail-closed`: block fetch when URLhaus lookup fails.
+
+## Example: Trust Scoring
+
+```yaml
+plugins:
+  - name: "@llnvd/openclaw-url-guard"
+    config:
+      mode: allowlist
+      threatFeeds:
+        urlhaus: true
+        mode: fail-open
+      scoring:
+        enabled: true
+        defaultScore: 0
+        minScore: -6
+        rules:
+          - domain: github.com
+            score: 8
+            reason: trusted code host
+          - domain: "*.new-domain.example"
+            score: -4
+            reason: newly observed domain
+```
