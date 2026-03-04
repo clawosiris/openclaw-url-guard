@@ -1,0 +1,43 @@
+# Example OpenClaw config snippet for "good" learning / reference sites
+#
+# Goal: keep web access tight: high-quality docs + standards + security references.
+# Use this as a starting point and add sites as needed.
+
+plugins:
+  - name: "@llnvd/openclaw-url-guard"
+    config:
+      # allowlist = only these domains (and wildcard subdomains) are reachable
+      mode: allowlist
+
+      allowlist:
+        # Core docs
+        - developer.mozilla.org
+        - docs.python.org
+        - docs.rust-lang.org
+        - nodejs.org
+        - pkg.go.dev
+
+        # Standards / specs
+        - datatracker.ietf.org
+        - www.rfc-editor.org
+        - json-schema.org
+
+        # Security references
+        - cve.mitre.org
+        - nvd.nist.gov
+        - attack.mitre.org
+
+        # Code hosting (optional; can be a huge prompt-injection surface)
+        - github.com
+
+      # Optional: basic threat intel lookups for fetch requests
+      threatFeeds:
+        urlhaus: true
+        mode: fail-open
+
+      # Optional: keep errors minimal (recommended)
+      logging:
+        verboseErrors: false
+
+      # SSRF protection (recommended; default true)
+      blockPrivateIps: true

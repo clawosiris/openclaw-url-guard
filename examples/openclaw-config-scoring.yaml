@@ -1,0 +1,43 @@
+# Example showing trust scoring + threat feeds
+#
+# Trust scoring lets you keep an allowlist, but also assign scores to domains.
+# - score >= 7: Trusted (skip threat feed checks)
+# - score < minScore: blocked
+
+plugins:
+  - name: "@llnvd/openclaw-url-guard"
+    config:
+      mode: allowlist
+      allowlist:
+        - developer.mozilla.org
+        - docs.python.org
+        - github.com
+        - en.wikipedia.org
+
+      scoring:
+        enabled: true
+        defaultScore: 0
+        # Block anything below this score
+        minScore: -6
+        rules:
+          - domain: developer.mozilla.org
+            score: 9
+            reason: "official web platform docs"
+          - domain: docs.python.org
+            score: 9
+            reason: "official Python docs"
+          - domain: github.com
+            score: 8
+            reason: "major code host"
+          - domain: en.wikipedia.org
+            score: 6
+            reason: "reference; keep threat feed checks"
+
+      threatFeeds:
+        urlhaus: true
+        mode: fail-open
+
+      logging:
+        verboseErrors: false
+
+      blockPrivateIps: true

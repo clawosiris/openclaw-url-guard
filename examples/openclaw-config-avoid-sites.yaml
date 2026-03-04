@@ -1,0 +1,49 @@
+# Example OpenClaw config snippet showing "sites to not use" patterns
+#
+# There isn't a universal list of "bad" sites, but you can block:
+# - URL shorteners (easy to hide final destinations)
+# - paste sites / ephemeral file drops
+# - ad/malvertising heavy domains
+# - user-generated content farms (if you want to reduce prompt injection risk)
+#
+# This example uses HYBRID mode: allow common good sources, but explicitly block categories.
+
+plugins:
+  - name: "@llnvd/openclaw-url-guard"
+    config:
+      mode: hybrid
+
+      allowlist:
+        - developer.mozilla.org
+        - docs.python.org
+        - en.wikipedia.org
+        - github.com
+
+      # Block patterns / categories often associated with abuse.
+      # NOTE: this is intentionally conservative; tune for your threat model.
+      blocklist:
+        # URL shorteners
+        - bit.ly
+        - t.co
+        - tinyurl.com
+        - is.gd
+        - rb.gy
+
+        # Common paste / file dump sites (often used to stage payloads)
+        - pastebin.com
+        - hastebin.com
+        - ghostbin.com
+
+        # "Anything-goes" file sharing (examples)
+        - *.anonfiles.com
+        - *.bayfiles.com
+
+      threatFeeds:
+        urlhaus: true
+        # if your agent is used for security-sensitive automation, consider fail-closed
+        mode: fail-open
+
+      logging:
+        verboseErrors: false
+
+      blockPrivateIps: true

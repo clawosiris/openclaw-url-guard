@@ -10,6 +10,7 @@ This directory contains the full documentation for `@llnvd/openclaw-url-guard`.
 - [Testing](./testing.md)
 - [Usage Modes](./usage-modes.md)
 - [OpenClaw Integration](./openclaw-integration.md)
+- [Deploy Gist (copy/paste)](./DEPLOY_GIST.md)
 
 ## Suggested Reading Order
 
