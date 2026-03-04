@@ -1,5 +1,5 @@
 import { normalizeConfig } from '../config';
-import { extractHostname, getBlockReason, isAllowed } from '../filters/matcher';
+import { extractHostname, getBlockReason, isAllowed, isPrivateIp } from '../filters/matcher';
 import { lookupUrlhaus } from '../filters/urlhaus';
 import { calculateScore } from '../scoring/engine';
 import type {
@@ -12,6 +12,7 @@ import type {
 } from '../types';
 
 function blockedResponse(
+  config: UrlGuardConfig,
   hostname: string | null,
   reason: string,
   scoreResult?: ScoreResult
@@ -19,10 +20,13 @@ function blockedResponse(
   const response: Record<string, string | number | unknown[]> = {
     error: 'URL blocked by policy',
     hostname: hostname ?? 'unknown',
-    reason,
   };
 
-  if (scoreResult) {
+  if (config.logging?.verboseErrors) {
+    response.reason = reason;
+  }
+
+  if (config.logging?.verboseErrors && scoreResult) {
     response.score = scoreResult.finalScore;
     response.scoreSources = scoreResult.sources;
   }
@@ -99,11 +103,16 @@ export const safeWebFetchTool: ToolDefinition = {
     const url = input.url;
 
     if (typeof url !== 'string' || url.trim().length === 0) {
-      return blockedResponse(null, 'missing URL');
+      return blockedResponse(normalizeConfig(ctx.config), null, 'missing URL');
     }
 
     const config = normalizeConfig(ctx.config);
     const hostname = extractHostname(url);
+    if (hostname && config.blockPrivateIps && isPrivateIp(hostname)) {
+      const reason = 'private or internal IP blocked';
+      logBlockedUrl(ctx, hostname, reason);
+      return blockedResponse(config, hostname, reason);
+    }
 
     if (config.scoring?.enabled) {
       const preFeedScore = calculateScore(url, config);
@@ -121,7 +130,7 @@ export const safeWebFetchTool: ToolDefinition = {
       if (!scoreResult.allowed) {
         const reason = `trust score ${scoreResult.finalScore} below minimum ${config.scoring.minScore}`;
         logBlockedUrl(ctx, hostname, reason, scoreResult);
-        return blockedResponse(hostname, reason, scoreResult);
+        return blockedResponse(config, hostname, reason, scoreResult);
       }
 
       logSuspiciousUrl(ctx, hostname, scoreResult);
@@ -131,7 +140,7 @@ export const safeWebFetchTool: ToolDefinition = {
     if (!isAllowed(url, config)) {
       const reason = getBlockReason(url, config);
       logBlockedUrl(ctx, hostname, reason);
-      return blockedResponse(hostname, reason);
+      return blockedResponse(config, hostname, reason);
     }
 
     if (config.threatFeeds?.urlhaus) {
@@ -139,13 +148,13 @@ export const safeWebFetchTool: ToolDefinition = {
       if (threat.listed) {
         const reason = threat.reason ?? 'listed by URLhaus';
         logBlockedUrl(ctx, hostname, reason);
-        return blockedResponse(hostname, reason);
+        return blockedResponse(config, hostname, reason);
       }
 
       if (threat.unavailable && config.threatFeeds.mode === 'fail-closed') {
         const reason = threat.reason ?? 'urlhaus lookup unavailable';
         logBlockedUrl(ctx, hostname, reason);
-        return blockedResponse(hostname, reason);
+        return blockedResponse(config, hostname, reason);
       }
     }
 

@@ -83,12 +83,14 @@ export interface ThreatFeedsConfig {
 export interface LoggingConfig {
   enabled?: boolean;
   logBlocked?: boolean;
+  verboseErrors?: boolean;
 }
 
 export interface UrlGuardConfig {
   mode: UrlGuardMode;
   allowlist?: string[];
   blocklist?: string[];
+  blockPrivateIps?: boolean;
   threatFeeds?: ThreatFeedsConfig;
   scoring?: ScoringConfig;
   logging?: LoggingConfig;

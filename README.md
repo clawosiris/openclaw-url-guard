@@ -53,6 +53,13 @@ URLhaus behavior:
   - `fail-open`: allow request
   - `fail-closed`: block request
 
+## Security Defaults
+
+- only `http://` and `https://` URLs are accepted
+- private/internal IP targets are blocked by default (`blockPrivateIps: true`)
+- URLhaus lookups time out after 5 seconds to avoid hanging requests
+- blocked tool responses are minimal by default; set `logging.verboseErrors: true` for detailed reasons and score metadata
+
 ## Trust Scoring (Issue #3)
 
 Optional trust scoring replaces binary allow/block with a score range from `+10` to `-10`.

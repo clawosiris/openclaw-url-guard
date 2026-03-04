@@ -12,7 +12,6 @@ describe('e2e: backward compatibility', () => {
     expect(result).toEqual({
       error: 'URL blocked by policy',
       hostname: 'risky.test',
-      reason: 'not in allowlist',
     });
     expect(testContext.invokeMock).not.toHaveBeenCalled();
     expect(testContext.logger.warn).toHaveBeenCalledWith('safe_web_fetch blocked URL', {

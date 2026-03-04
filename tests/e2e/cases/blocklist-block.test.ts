@@ -12,7 +12,6 @@ describe('e2e: blocklist enforcement', () => {
     expect(result).toEqual({
       error: 'URL blocked by policy',
       hostname: 'blocked.test',
-      reason: 'in blocklist',
     });
     expect(testContext.invokeMock).not.toHaveBeenCalled();
   });

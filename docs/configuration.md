@@ -9,6 +9,7 @@ interface UrlGuardConfig {
   mode: 'allowlist' | 'blocklist' | 'hybrid';
   allowlist?: string[];
   blocklist?: string[];
+  blockPrivateIps?: boolean;
   threatFeeds?: {
     urlhaus?: boolean;
     mode?: 'fail-open' | 'fail-closed';
@@ -39,6 +40,7 @@ interface UrlGuardConfig {
   logging?: {
     enabled?: boolean;
     logBlocked?: boolean;
+    verboseErrors?: boolean;
   };
 }
 ```
@@ -51,6 +53,7 @@ When values are omitted, `normalizeConfig()` applies these defaults:
 mode: allowlist
 allowlist: []
 blocklist: []
+blockPrivateIps: true
 threatFeeds:
   urlhaus: false
   mode: fail-open
@@ -72,12 +75,15 @@ scoring:
 logging:
   enabled: false
   logBlocked: true
+  verboseErrors: false
 ```
 
 Important default behavior:
 
 - default `mode: allowlist` with an empty `allowlist` blocks all URLs until you add allowed domains.
+- `blockPrivateIps: true` blocks localhost, RFC1918/private ranges, link-local addresses, and cloud metadata IP targets by default.
 - `logBlocked` only has effect when `logging.enabled: true`.
+- `logging.verboseErrors: false` keeps tool error responses minimal (`error` + `hostname` only).
 
 ## Normalization Rules
 
@@ -115,6 +121,7 @@ Allowed top-level keys:
 - `mode`
 - `allowlist`
 - `blocklist`
+- `blockPrivateIps`
 - `threatFeeds.urlhaus`
 - `threatFeeds.mode`
 - `scoring.enabled`
@@ -132,6 +139,7 @@ Allowed top-level keys:
 - `scoring.feedScores.spamhaus.abused_redirector`
 - `logging.enabled`
 - `logging.logBlocked`
+- `logging.verboseErrors`
 
 ## Example: Strict Allowlist
 

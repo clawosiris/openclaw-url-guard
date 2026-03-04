@@ -12,6 +12,7 @@ const DEFAULT_CONFIG: UrlGuardConfig = {
   mode: 'allowlist',
   allowlist: [],
   blocklist: [],
+  blockPrivateIps: true,
   threatFeeds: {
     urlhaus: false,
     mode: 'fail-open',
@@ -38,6 +39,7 @@ const DEFAULT_CONFIG: UrlGuardConfig = {
   logging: {
     enabled: false,
     logBlocked: true,
+    verboseErrors: false,
   },
 };
 
@@ -57,6 +59,9 @@ export const configSchema = {
     blocklist: {
       type: 'array',
       items: { type: 'string' },
+    },
+    blockPrivateIps: {
+      type: 'boolean',
     },
     threatFeeds: {
       type: 'object',
@@ -122,6 +127,7 @@ export const configSchema = {
       properties: {
         enabled: { type: 'boolean' },
         logBlocked: { type: 'boolean' },
+        verboseErrors: { type: 'boolean' },
       },
     },
   },
@@ -155,6 +161,7 @@ export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardCon
     mode: source.mode ?? DEFAULT_CONFIG.mode,
     allowlist: normalizePatternList(source.allowlist ?? DEFAULT_CONFIG.allowlist),
     blocklist: normalizePatternList(source.blocklist ?? DEFAULT_CONFIG.blocklist),
+    blockPrivateIps: source.blockPrivateIps ?? DEFAULT_CONFIG.blockPrivateIps,
     threatFeeds: {
       urlhaus: source.threatFeeds?.urlhaus ?? DEFAULT_CONFIG.threatFeeds?.urlhaus,
       mode: source.threatFeeds?.mode ?? DEFAULT_CONFIG.threatFeeds?.mode,
@@ -215,6 +222,7 @@ export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardCon
     logging: {
       enabled: source.logging?.enabled ?? DEFAULT_CONFIG.logging?.enabled,
       logBlocked: source.logging?.logBlocked ?? DEFAULT_CONFIG.logging?.logBlocked,
+      verboseErrors: source.logging?.verboseErrors ?? DEFAULT_CONFIG.logging?.verboseErrors,
     },
   };
 }

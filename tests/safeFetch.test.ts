@@ -69,7 +69,6 @@ describe('safeWebFetchTool URLhaus integration', () => {
     expect(result).toEqual({
       error: 'URL blocked by policy',
       hostname: 'docs.python.org',
-      reason: 'malware_download',
     });
     expect(invokeMock).not.toHaveBeenCalled();
   });
@@ -108,7 +107,6 @@ describe('safeWebFetchTool URLhaus integration', () => {
     expect(result).toEqual({
       error: 'URL blocked by policy',
       hostname: 'docs.python.org',
-      reason: 'urlhaus lookup failed (503)',
     });
     expect(invokeMock).not.toHaveBeenCalled();
   });
@@ -129,7 +127,6 @@ describe('safeWebFetchTool URLhaus integration', () => {
     expect(result).toEqual({
       error: 'URL blocked by policy',
       hostname: 'evil.example',
-      reason: 'not in allowlist',
     });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(invokeMock).not.toHaveBeenCalled();
@@ -169,6 +166,9 @@ describe('safeWebFetchTool scoring mode', () => {
         defaultScore: 0,
         minScore: -6,
         rules: [],
+      },
+      logging: {
+        verboseErrors: true,
       },
     });
 

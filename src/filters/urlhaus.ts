@@ -8,6 +8,7 @@ export interface UrlhausLookupResult {
 }
 
 const URLHAUS_LOOKUP_ENDPOINT = 'https://urlhaus-api.abuse.ch/v1/url/';
+const URLHAUS_TIMEOUT_MS = 5000;
 
 function getSpamhausCategory(payload: Record<string, unknown>): string | null {
   const blacklists = payload.blacklists;
@@ -37,6 +38,9 @@ function getSpamhausCategory(payload: Record<string, unknown>): string | null {
 }
 
 export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), URLHAUS_TIMEOUT_MS);
+
   try {
     const body = new URLSearchParams({ url });
     const response = await fetch(URLHAUS_LOOKUP_ENDPOINT, {
@@ -45,6 +49,7 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body,
+      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -90,7 +95,13 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
       reason: listed ? (payload.threat ?? 'listed by URLhaus') : undefined,
       ...(feedSignals.length > 0 ? { feedSignals } : {}),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { listed: false, unavailable: true, reason: 'urlhaus lookup timed out' };
+    }
+
     return { listed: false, unavailable: true, reason: 'urlhaus lookup unavailable' };
+  } finally {
+    clearTimeout(timeout);
   }
 }
