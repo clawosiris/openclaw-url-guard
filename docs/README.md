@@ -7,6 +7,7 @@ This directory contains the full documentation for `@llnvd/openclaw-url-guard`.
 - [API Reference](./api-reference.md)
 - [Configuration](./configuration.md)
 - [Trust Scoring](./scoring.md)
+- [Testing](./testing.md)
 - [Usage Modes](./usage-modes.md)
 - [OpenClaw Integration](./openclaw-integration.md)
 
@@ -16,7 +17,8 @@ This directory contains the full documentation for `@llnvd/openclaw-url-guard`.
 2. [Configuration](./configuration.md)
 3. [Usage Modes](./usage-modes.md)
 4. [Trust Scoring](./scoring.md)
-5. [API Reference](./api-reference.md)
+5. [Testing](./testing.md)
+6. [API Reference](./api-reference.md)
 
 ## Scope
 

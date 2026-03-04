@@ -87,6 +87,7 @@ plugins:
 - [API Reference](./docs/api-reference.md)
 - [Configuration](./docs/configuration.md)
 - [Trust Scoring](./docs/scoring.md)
+- [Testing](./docs/testing.md)
 - [Usage Modes](./docs/usage-modes.md)
 - [OpenClaw Integration](./docs/openclaw-integration.md)
 
@@ -94,6 +95,18 @@ plugins:
 
 ```bash
 npm test
+```
+
+Run E2E tests only:
+
+```bash
+npm run test:e2e
+```
+
+Enable live URLhaus network E2E test:
+
+```bash
+E2E_NETWORK_TESTS=true npm run test:e2e
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for contributor workflow.
