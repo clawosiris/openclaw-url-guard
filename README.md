@@ -118,6 +118,20 @@ E2E_NETWORK_TESTS=true npm run test:e2e
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for contributor workflow.
 
+## CI Pipeline
+
+This project uses Codeberg Actions (Forgejo Actions) for continuous integration.
+
+| Job | Runner | Trigger | Description |
+|-----|--------|---------|-------------|
+| Lint & Format | `codeberg-tiny` | push, PR | oxlint + prettier |
+| Build | `codeberg-tiny` | push, PR | TypeScript compilation |
+| Unit Tests | `codeberg-small` | push, PR | Core functionality tests |
+| E2E Tests | `codeberg-small` | push, PR | Integration test harness |
+| Live Feed Tests | `codeberg-small` | main push only | URLhaus network tests |
+
+Workflow: [`.forgejo/workflows/ci.yaml`](./.forgejo/workflows/ci.yaml)
+
 ## License
 
 MIT
