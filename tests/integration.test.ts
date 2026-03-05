@@ -27,7 +27,7 @@ describe('openclaw-url-guard integration tests', () => {
   it('should correctly apply different security modes', () => {
     const config: UrlGuardConfig = {
       mode: 'allowlist' as UrlGuardMode,
-      allowlist: ['example.com', '*.trusted.com'],
+      allowlist: ['example.com', 'trusted.com', '*.trusted.com'],
     };
 
     expect(isAllowed('https://example.com/path', config)).toBe(true);
