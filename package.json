@@ -28,5 +28,10 @@
     "prettier": "^3.5.3",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/src/index.js"
+    ]
   }
 }

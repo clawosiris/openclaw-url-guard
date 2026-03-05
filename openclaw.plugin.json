@@ -1,0 +1,66 @@
+{
+  "id": "openclaw-url-guard",
+  "name": "URL Guard",
+  "description": "Guards web tool access with hostname allowlist/blocklist policy and optional URLhaus threat feed integration.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": ["allowlist", "blocklist"],
+        "default": "allowlist"
+      },
+      "allowlist": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "blocklist": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "blockPrivateIps": {
+        "type": "boolean",
+        "default": true
+      },
+      "threatFeeds": {
+        "type": "object",
+        "properties": {
+          "urlhaus": { "type": "boolean" },
+          "mode": { 
+            "type": "string",
+            "enum": ["fail-open", "fail-closed"],
+            "default": "fail-open"
+          }
+        }
+      },
+      "scoring": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "defaultScore": { "type": "number" },
+          "minScore": { "type": "number" },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "domain": { "type": "string" },
+                "score": { "type": "number" },
+                "reason": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "logging": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "logBlocked": { "type": "boolean" },
+          "verboseErrors": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
