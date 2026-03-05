@@ -4,6 +4,29 @@ OpenClaw plugin that guards web tool access with hostname allowlist/blocklist po
 
 ## Install
 
+### From Git (recommended for now)
+
+The npm package is not yet published. Install directly from Codeberg:
+
+```bash
+# Clone and build
+git clone https://codeberg.org/llnvd/openclaw-url-guard.git
+cd openclaw-url-guard
+npm install
+npm run build
+
+# Install as OpenClaw plugin (from the repo directory)
+openclaw plugins install .
+```
+
+Or install directly via npm/git URL:
+
+```bash
+npm install git+https://codeberg.org/llnvd/openclaw-url-guard.git
+```
+
+### From npm (once published)
+
 ```bash
 npm install @llnvd/openclaw-url-guard
 ```
