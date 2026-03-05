@@ -1,0 +1,8 @@
+schema: spec-driven
+
+context: |
+  Tech stack: TypeScript, Vitest, Node.js 20
+  OpenClaw plugin for URL security (allowlist/blocklist/hybrid modes)
+  Uses URLhaus threat feed, trust scoring, SSRF protection
+  CI: Forgejo Actions on Codeberg (codeberg-tiny/codeberg-small runners)
+  Conventions: conventional commits, ESLint + Prettier, vitest for testing
