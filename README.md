@@ -130,6 +130,18 @@ plugins:
             reason: trusted source
 ```
 
+## ClawdHub Skill
+
+A companion skill is available on [ClawdHub](https://clawhub.com) that provides agent
+instructions for using this plugin:
+
+```bash
+clawdhub install url-guard
+```
+
+The skill teaches agents how to use `safe_web_fetch` and `safe_web_search` and how to
+handle blocked URL responses.
+
 ## Documentation
 
 - [Documentation Index](./docs/README.md)
