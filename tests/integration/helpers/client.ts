@@ -33,6 +33,10 @@ function getErrorMessage(payload: unknown): string | null {
     }
   }
 
+  if (typeof record.message === 'string') {
+    return record.message;
+  }
+
   return null;
 }
 
@@ -151,4 +155,31 @@ export async function checkHealth(baseUrl: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Attempt to call native web_fetch directly (should fail when tools.deny is configured)
+ */
+export async function callNativeWebFetch(
+  baseUrl: string,
+  url: string
+): Promise<NormalizedFetchResult> {
+  const raw = await callTool(baseUrl, 'web_fetch', { url });
+
+  // Check if the tool was denied/not found
+  const errorMessage = getErrorMessage(raw.body);
+  const isDenied =
+    raw.status >= 400 ||
+    (errorMessage &&
+      (errorMessage.toLowerCase().includes('denied') ||
+        errorMessage.toLowerCase().includes('not found') ||
+        errorMessage.toLowerCase().includes('not available') ||
+        errorMessage.toLowerCase().includes('unknown tool')));
+
+  return {
+    blocked: isDenied ?? false,
+    reason: errorMessage ?? undefined,
+    url,
+    raw,
+  };
 }
