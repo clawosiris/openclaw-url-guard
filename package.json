@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "vitest run tests/e2e/",
+    "test:integration": "INTEGRATION_TESTS=true vitest run tests/integration/",
     "lint": "oxlint src/ tests/",
     "lint:fix": "oxlint --fix src/ tests/",
     "format": "prettier --write 'src/**/*.ts' 'tests/**/*.ts'",
@@ -22,6 +23,7 @@
     ]
   },
   "devDependencies": {
+    "@types/node": "^25.3.5",
     "husky": "^9.1.7",
     "lint-staged": "^15.4.3",
     "oxlint": "^1.51.0",

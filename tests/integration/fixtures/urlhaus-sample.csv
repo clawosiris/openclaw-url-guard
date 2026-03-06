@@ -1,0 +1,6 @@
+id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter
+10001,2025-01-01 00:00:00,http://malicious-download.example/payload,online,2025-01-01 00:00:00,malware_download,exe,https://urlhaus.abuse.ch/url/10001/,fixture
+10002,2025-01-01 00:00:00,http://phish-login.example/auth,online,2025-01-01 00:00:00,phishing,phish,https://urlhaus.abuse.ch/url/10002/,fixture
+10003,2025-01-01 00:00:00,http://stealer.example/dropper,offline,2025-01-01 00:00:00,malware_download,zip,https://urlhaus.abuse.ch/url/10003/,fixture
+10004,2025-01-01 00:00:00,http://botnet-c2.example/api,online,2025-01-01 00:00:00,botnet_cc,c2,https://urlhaus.abuse.ch/url/10004/,fixture
+10005,2025-01-01 00:00:00,http://credential-harvest.example/verify,offline,2025-01-01 00:00:00,phishing,html,https://urlhaus.abuse.ch/url/10005/,fixture

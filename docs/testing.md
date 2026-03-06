@@ -1,98 +1,53 @@
 # Testing
 
-This project uses Vitest for unit and end-to-end integration tests.
+This project has three test tiers:
 
-## Run all tests
+1. Unit tests (`tests/*.test.ts`) for pure logic.
+2. E2E mock tests (`tests/e2e/**`) for plugin behavior with a mocked OpenClaw runtime.
+3. E2E integration tests (`tests/integration/**`) that start a real `openclaw gateway` process.
+
+## Run All Tests
 
 ```bash
 npm test
 ```
 
-## Run E2E suite only
+## Run Mock E2E Tests
 
 ```bash
 npm run test:e2e
 ```
 
-## Run URLhaus live E2E test
+## Run Real Integration Tests
 
-The live URLhaus test is skipped by default to keep CI deterministic.
-Enable it explicitly:
+Integration tests are opt-in and gated behind `INTEGRATION_TESTS=true`.
 
 ```bash
-E2E_NETWORK_TESTS=true npm run test:e2e
+npm run test:integration
 ```
 
-## CI Pipeline (Codeberg Actions)
+Equivalent manual command:
 
-The project uses Codeberg's hosted Forgejo Actions runners for continuous integration.
+```bash
+INTEGRATION_TESTS=true npx vitest run tests/integration/
+```
+
+If `INTEGRATION_TESTS` is not `"true"`, integration suites are skipped gracefully.
+
+## Local Integration Prerequisites
+
+- `openclaw` binary in `PATH`
+- plugin built (`npm run build`)
+- optional overrides:
+  - `OPENCLAW_PLUGIN_NAME` (default: `@llnvd/openclaw-url-guard`)
+  - `OPENCLAW_PLUGIN_PATH` (if the gateway must load plugin from a local path)
+  - `OPENCLAW_TOOL_PATH` (tool-call endpoint override)
+  - `OPENCLAW_HEALTH_PATH` (health endpoint override)
+  - `URLHAUS_FIXTURE_FILE` (fixture CSV path for deterministic URLhaus checks)
+
+## CI
 
 Workflow file: `.forgejo/workflows/ci.yaml`
 
-### Jobs
-
-| Job | Runner | Description |
-|-----|--------|-------------|
-| **lint** | `codeberg-tiny` | Runs `npm run lint` and `npm run format:check` |
-| **build** | `codeberg-tiny` | Compiles TypeScript with `npm run build` |
-| **test-unit** | `codeberg-small` | Runs unit tests (excludes E2E) |
-| **test-e2e** | `codeberg-small` | Runs E2E test suite |
-| **test-integration** | `codeberg-small` | Live URLhaus tests (main branch only) |
-
-### Pipeline Flow
-
-```
-push/PR
-   │
-   ├─► lint ──────┐
-   │              ├─► test-unit ──┐
-   └─► build ─────┘               │
-                  │               ├─► test-integration (main only)
-                  └─► test-e2e ───┘
-```
-
-### Runner Specs
-
-Codeberg provides hosted runners with the following specs:
-
-| Label | CPU | RAM | Timeout |
-|-------|-----|-----|---------|
-| `codeberg-tiny` | 1 | 2GB | 2 min |
-| `codeberg-small` | 2 | 4GB | 5 min |
-| `codeberg-medium` | 4 | 8GB | 10 min |
-
-### Live Feed Tests
-
-The `test-integration` job only runs on pushes to `main` (not on PRs) to avoid:
-- URLhaus API rate limiting
-- Non-deterministic test results in PR checks
-- Unnecessary network traffic
-
-To run live feed tests locally:
-
-```bash
-E2E_NETWORK_TESTS=true npm run test:e2e
-```
-
-## Test Structure
-
-```
-tests/
-├── matcher.test.ts       # Hostname matching, allowlist/blocklist
-├── scoring.test.ts       # Trust score calculation
-├── urlhaus.test.ts       # URLhaus lookup (mocked)
-├── safeFetch.test.ts     # safe_web_fetch tool
-├── safeSearch.test.ts    # safe_web_search tool
-├── security.test.ts      # SSRF, protocol validation, timeout
-└── e2e/
-    ├── harness.ts        # Test context factory
-    ├── fixtures/
-    │   ├── config.ts     # Test configurations
-    │   └── test-urls.ts  # URL test data
-    └── cases/
-        ├── trusted-bypass.test.ts
-        ├── blocklist-block.test.ts
-        ├── urlhaus-live.test.ts
-        ├── scoring-suspicious.test.ts
-        └── backward-compat.test.ts
-```
+- `test-unit` and `test-e2e` run on pushes and PRs.
+- `test-integration-real` runs only on pushes to `main`, depends on unit+e2e, and has a 5-minute timeout.
