@@ -12,6 +12,8 @@ interface GatewayConfigFileOptions {
   pluginConfig: UrlGuardConfig;
   port: number;
   host?: string;
+  /** Tools to deny at gateway level (for bypass protection testing) */
+  toolsDeny?: string[];
 }
 
 function yamlScalar(value: string | number | boolean): string {
@@ -81,6 +83,9 @@ export async function generateGatewayConfigFile(
         config: options.pluginConfig,
       },
     ],
+    ...(options.toolsDeny && options.toolsDeny.length > 0
+      ? { tools: { deny: options.toolsDeny } }
+      : {}),
   };
 
   const yaml = Object.entries(configObject)

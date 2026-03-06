@@ -103,12 +103,19 @@ process.once('exit', cleanupTrackedProcesses);
 process.once('SIGINT', cleanupTrackedProcesses);
 process.once('SIGTERM', cleanupTrackedProcesses);
 
-export async function startGateway(pluginConfig: UrlGuardConfig): Promise<GatewayInstance> {
+export interface StartGatewayOptions extends UrlGuardConfig {
+  /** Tools to deny at gateway level (for bypass protection testing) */
+  toolsDeny?: string[];
+}
+
+export async function startGateway(options: StartGatewayOptions): Promise<GatewayInstance> {
   if (!hasOpenClawBinary()) {
     throw new Error(
       'OpenClaw binary not found in PATH. Install openclaw or skip integration tests.'
     );
   }
+
+  const { toolsDeny, ...pluginConfig } = options;
 
   const port = await findFreePort();
   const host = process.env.OPENCLAW_HOST ?? '127.0.0.1';
@@ -118,6 +125,7 @@ export async function startGateway(pluginConfig: UrlGuardConfig): Promise<Gatewa
     pluginConfig,
     port,
     host,
+    toolsDeny,
   });
 
   await access(generatedConfig.filePath);
