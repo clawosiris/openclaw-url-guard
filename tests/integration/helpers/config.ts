@@ -23,7 +23,6 @@ function yamlScalar(value: string | number | boolean): string {
 }
 
 function yamlValue(value: unknown, indent: number): string {
-  const indentText = ' '.repeat(indent);
   const childIndentText = ' '.repeat(indent + 2);
 
   if (Array.isArray(value)) {
