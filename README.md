@@ -2,6 +2,10 @@
 
 OpenClaw plugin that guards web tool access with hostname allowlist/blocklist policy.
 
+> ⚠️ **Disclaimer:** This project is a proof of concept (PoC). It is provided "as is" without
+> warranty of any kind. We make no guarantees about its security, reliability, or fitness for
+> any particular purpose. Use at your own risk.
+
 ## Install
 
 ### From Git (recommended for now)
