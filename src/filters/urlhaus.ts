@@ -91,7 +91,8 @@ export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
             }
           : {}),
       };
-    } catch {
+    } catch (error) {
+      console.warn('[url-guard] Failed to load URLhaus fixture:', error);
       return {
         listed: false,
         unavailable: true,

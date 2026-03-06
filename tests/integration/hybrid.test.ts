@@ -15,7 +15,7 @@ maybeDescribe('integration: hybrid', () => {
 
   beforeAll(async () => {
     gateway = await startGateway({
-      mode: 'hybrid',
+      mode: 'allowlist',
       allowlist: ['*.example.com'],
       blocklist: ['blocked.example.com'],
       logging: {

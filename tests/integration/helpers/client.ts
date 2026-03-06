@@ -80,6 +80,7 @@ export async function callTool(
 
     const errorMessage = getErrorMessage(response.body);
     if (response.status < 400 || (errorMessage && !errorMessage.toLowerCase().includes('not found'))) {
+      console.debug('[url-guard] Tool call succeeded via endpoint:', attempt.path);
       return response;
     }
   }
