@@ -31,27 +31,53 @@ npm install git+https://codeberg.org/llnvd/openclaw-url-guard.git
 npm install @llnvd/openclaw-url-guard
 ```
 
-## Quick Start
+## Quick Start (Secure Installation)
 
-Add to OpenClaw config (`~/.openclaw/config.yaml`):
+This plugin provides guarded alternatives to the native `web_fetch` and `web_search` tools.
+**For full protection, you must disable the native tools** — otherwise the LLM can bypass
+the guard by calling the unprotected tools directly.
 
-```yaml
-plugins:
-  - name: "@llnvd/openclaw-url-guard"
-    config:
-      mode: allowlist
-      allowlist:
-        - docs.python.org
-        - developer.mozilla.org
-        - en.wikipedia.org
-        - github.com
-        - stackoverflow.com
+Add to OpenClaw config (`~/.openclaw/openclaw.json`):
+
+```json5
+{
+  // Disable native web tools (required for security)
+  "tools": {
+    "deny": ["web_fetch", "web_search"]
+  },
+
+  // Enable the url-guard plugin
+  "plugins": {
+    "entries": {
+      "@llnvd/openclaw-url-guard": {
+        "enabled": true,
+        "config": {
+          "mode": "allowlist",
+          "allowlist": [
+            "docs.python.org",
+            "developer.mozilla.org",
+            "en.wikipedia.org",
+            "github.com",
+            "stackoverflow.com"
+          ]
+        }
+      }
+    }
+  }
+}
 ```
 
-Use guarded tools in your agent/toolchain:
+This configuration:
+1. **Denies** the native `web_fetch` and `web_search` tools (they won't be sent to the LLM)
+2. **Enables** the plugin's `safe_web_fetch` and `safe_web_search` as the only web access tools
 
-- `safe_web_fetch`
-- `safe_web_search`
+The guarded tools:
+- `safe_web_fetch` — fetches URLs through the policy filter
+- `safe_web_search` — searches the web and filters results by policy
+
+> **⚠️ Security Note:** Without `tools.deny`, the native tools remain available and a
+> prompt injection attack could instruct the LLM to use `web_fetch` instead of
+> `safe_web_fetch`, completely bypassing the guard.
 
 Optional threat intel feed settings:
 
@@ -114,12 +140,13 @@ plugins:
 ## Documentation
 
 - [Documentation Index](./docs/README.md)
+- [OpenClaw Integration](./docs/openclaw-integration.md) — **start here**
+- [Agent Installation Guide](./docs/AGENT-INSTALL.md) — for AI agents installing this plugin
 - [API Reference](./docs/api-reference.md)
 - [Configuration](./docs/configuration.md)
 - [Trust Scoring](./docs/scoring.md)
 - [Testing](./docs/testing.md)
 - [Usage Modes](./docs/usage-modes.md)
-- [OpenClaw Integration](./docs/openclaw-integration.md)
 
 ## Development
 
