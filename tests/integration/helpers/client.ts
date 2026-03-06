@@ -79,7 +79,10 @@ export async function callTool(
     lastResponse = response;
 
     const errorMessage = getErrorMessage(response.body);
-    if (response.status < 400 || (errorMessage && !errorMessage.toLowerCase().includes('not found'))) {
+    if (
+      response.status < 400 ||
+      (errorMessage && !errorMessage.toLowerCase().includes('not found'))
+    ) {
       console.debug('[url-guard] Tool call succeeded via endpoint:', attempt.path);
       return response;
     }
@@ -110,7 +113,10 @@ function extractResultBody(payload: unknown): Record<string, unknown> | null {
   return record;
 }
 
-export async function callSafeWebFetch(baseUrl: string, url: string): Promise<NormalizedFetchResult> {
+export async function callSafeWebFetch(
+  baseUrl: string,
+  url: string
+): Promise<NormalizedFetchResult> {
   const raw = await callTool(baseUrl, 'safe_web_fetch', { url });
   const result = extractResultBody(raw.body);
 

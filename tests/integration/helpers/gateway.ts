@@ -105,7 +105,9 @@ process.once('SIGTERM', cleanupTrackedProcesses);
 
 export async function startGateway(pluginConfig: UrlGuardConfig): Promise<GatewayInstance> {
   if (!hasOpenClawBinary()) {
-    throw new Error('OpenClaw binary not found in PATH. Install openclaw or skip integration tests.');
+    throw new Error(
+      'OpenClaw binary not found in PATH. Install openclaw or skip integration tests.'
+    );
   }
 
   const port = await findFreePort();
@@ -120,7 +122,15 @@ export async function startGateway(pluginConfig: UrlGuardConfig): Promise<Gatewa
 
   await access(generatedConfig.filePath);
 
-  const args = ['gateway', '--config', generatedConfig.filePath, '--host', host, '--port', String(port)];
+  const args = [
+    'gateway',
+    '--config',
+    generatedConfig.filePath,
+    '--host',
+    host,
+    '--port',
+    String(port),
+  ];
   const processRef = spawn('openclaw', args, {
     stdio: ['ignore', 'pipe', 'pipe'],
   });

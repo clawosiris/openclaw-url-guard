@@ -39,7 +39,10 @@ maybeDescribe('integration: urlhaus fixture', () => {
   });
 
   it('blocks URL listed in fixture feed', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'http://malicious-download.example/payload');
+    const result = await callSafeWebFetch(
+      gateway.baseUrl,
+      'http://malicious-download.example/payload'
+    );
 
     expect(result.blocked).toBe(true);
     expect(result.reason?.toLowerCase()).toContain('urlhaus');
