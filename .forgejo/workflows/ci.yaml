@@ -89,11 +89,12 @@ jobs:
       - name: Run E2E tests
         run: npm run test:e2e
 
-  test-integration:
-    name: Integration Tests (Live Feeds)
+  test-integration-real:
+    name: Integration Tests (Real Gateway)
     runs-on: codeberg-small
     needs: [test-unit, test-e2e]
-    # Only run on main branch pushes (not PRs) to avoid API rate limits
+    timeout-minutes: 5
+    # Only run on main branch pushes (not PRs)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout
@@ -110,7 +111,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Run integration tests with live feeds
-        run: npm run test:e2e
+      - name: Run integration tests with real gateway
+        run: npm run test:integration
         env:
-          E2E_NETWORK_TESTS: "true"
+          INTEGRATION_TESTS: "true"

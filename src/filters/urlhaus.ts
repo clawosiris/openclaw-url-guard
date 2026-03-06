@@ -1,4 +1,5 @@
 import type { FeedSignal } from '../types';
+import { readFile } from 'node:fs/promises';
 
 export interface UrlhausLookupResult {
   listed: boolean;
@@ -9,6 +10,37 @@ export interface UrlhausLookupResult {
 
 const URLHAUS_LOOKUP_ENDPOINT = 'https://urlhaus-api.abuse.ch/v1/url/';
 const URLHAUS_TIMEOUT_MS = 5000;
+let cachedFixturePath: string | null = null;
+let cachedFixtureSet: Set<string> | null = null;
+
+function normalizeUrl(value: string): string {
+  return value.trim();
+}
+
+async function loadFixtureSet(filePath: string): Promise<Set<string>> {
+  if (cachedFixturePath === filePath && cachedFixtureSet) {
+    return cachedFixtureSet;
+  }
+
+  const content = await readFile(filePath, 'utf8');
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  const fixtureUrls = new Set<string>();
+  for (const line of lines.slice(1)) {
+    const columns = line.split(',');
+    const url = columns[2];
+    if (url) {
+      fixtureUrls.add(normalizeUrl(url));
+    }
+  }
+
+  cachedFixturePath = filePath;
+  cachedFixtureSet = fixtureUrls;
+  return fixtureUrls;
+}
 
 function getSpamhausCategory(payload: Record<string, unknown>): string | null {
   const blacklists = payload.blacklists;
@@ -38,6 +70,36 @@ function getSpamhausCategory(payload: Record<string, unknown>): string | null {
 }
 
 export async function lookupUrlhaus(url: string): Promise<UrlhausLookupResult> {
+  const fixtureFile = process.env.URLHAUS_FIXTURE_FILE;
+  if (fixtureFile) {
+    try {
+      const fixtureSet = await loadFixtureSet(fixtureFile);
+      const listed = fixtureSet.has(normalizeUrl(url));
+      return {
+        listed,
+        unavailable: false,
+        reason: listed ? 'listed by URLhaus fixture' : undefined,
+        ...(listed
+          ? {
+              feedSignals: [
+                {
+                  feed: 'urlhaus' as const,
+                  category: 'online',
+                  reason: 'listed by URLhaus fixture',
+                },
+              ],
+            }
+          : {}),
+      };
+    } catch {
+      return {
+        listed: false,
+        unavailable: true,
+        reason: 'urlhaus fixture unavailable',
+      };
+    }
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), URLHAUS_TIMEOUT_MS);
 
