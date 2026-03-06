@@ -4,31 +4,20 @@ This guide shows how to install and wire `@llnvd/openclaw-url-guard` into OpenCl
 
 ## 1. Install
 
-### From Git (recommended for now)
-
-The npm package is not yet published. Install directly from Codeberg:
+### From npm
 
 ```bash
-# Clone and build
+npm install @llnvd/openclaw-url-guard
+```
+
+### From Git (development)
+
+```bash
 git clone https://codeberg.org/llnvd/openclaw-url-guard.git
 cd openclaw-url-guard
 npm install
 npm run build
-
-# Install as OpenClaw plugin (from the repo directory)
 openclaw plugins install .
-```
-
-Or install directly via npm/git URL:
-
-```bash
-npm install git+https://codeberg.org/llnvd/openclaw-url-guard.git
-```
-
-### From npm (once published)
-
-```bash
-npm install @llnvd/openclaw-url-guard
 ```
 
 ## 2. Configure Plugin (Secure Setup)
