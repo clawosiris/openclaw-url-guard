@@ -17,6 +17,12 @@ const PRIVATE_IP_PATTERNS = [
   /^\[?::ffff:172\.(1[6-9]|2\d|3[01])\./i,
   /^\[?::ffff:192\.168\./i,
 ];
+const PRIVATE_HOSTNAME_PATTERNS = [
+  /^localhost$/i,
+  /\.localhost$/i,
+  /^localhost\.localdomain$/i,
+  /\.local$/i,
+];
 
 function normalizeHostname(value: string): string {
   return value.trim().toLowerCase().replace(/\.$/, '');
@@ -36,7 +42,14 @@ export function extractHostname(url: string): string | null {
 }
 
 export function isPrivateIp(hostname: string): boolean {
-  return PRIVATE_IP_PATTERNS.some((pattern) => pattern.test(normalizeHostname(hostname)));
+  return (
+    PRIVATE_IP_PATTERNS.some((pattern) => pattern.test(normalizeHostname(hostname))) ||
+    isPrivateHostname(hostname)
+  );
+}
+
+export function isPrivateHostname(hostname: string): boolean {
+  return PRIVATE_HOSTNAME_PATTERNS.some((pattern) => pattern.test(normalizeHostname(hostname)));
 }
 
 export function matchesHostnamePattern(hostname: string, pattern: string): boolean {
@@ -66,7 +79,7 @@ export function isAllowed(url: string, config: UrlGuardConfig): boolean {
   }
 
   const normalizedConfig = normalizeConfig(config);
-  if (normalizedConfig.blockPrivateIps && isPrivateIp(hostname)) {
+  if (normalizedConfig.blockPrivateIps && (isPrivateIp(hostname) || isPrivateHostname(hostname))) {
     return false;
   }
 
@@ -97,8 +110,8 @@ export function getBlockReason(url: string, config: UrlGuardConfig): string {
   }
 
   const normalizedConfig = normalizeConfig(config);
-  if (normalizedConfig.blockPrivateIps && isPrivateIp(hostname)) {
-    return 'private or internal IP blocked';
+  if (normalizedConfig.blockPrivateIps && (isPrivateIp(hostname) || isPrivateHostname(hostname))) {
+    return 'private or internal hostname/IP blocked';
   }
 
   const allowlist = normalizedConfig.allowlist ?? [];

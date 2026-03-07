@@ -86,11 +86,20 @@ export interface LoggingConfig {
   verboseErrors?: boolean;
 }
 
+export interface SsrfConfig {
+  validateDns?: boolean;
+  dnsTimeoutMs?: number;
+  validateRedirects?: boolean;
+  maxRedirects?: number;
+  allowProtocolDowngrade?: boolean;
+}
+
 export interface UrlGuardConfig {
   mode: UrlGuardMode;
   allowlist?: string[];
   blocklist?: string[];
   blockPrivateIps?: boolean;
+  ssrf?: SsrfConfig;
   threatFeeds?: ThreatFeedsConfig;
   scoring?: ScoringConfig;
   logging?: LoggingConfig;
