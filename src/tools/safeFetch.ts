@@ -172,6 +172,12 @@ export const safeWebFetchTool: ToolDefinition = {
       return blockedResponse(config, hostname, reason);
     }
 
+    if (!isAllowed(url, config)) {
+      const reason = getBlockReason(url, config);
+      logBlockedUrl(ctx, hostname, reason);
+      return blockedResponse(config, hostname, reason);
+    }
+
     if (config.scoring?.enabled) {
       const preFeedScore = calculateScore(url, config);
       if (preFeedScore.finalScore >= 7 && preFeedScore.allowed) {
@@ -213,12 +219,6 @@ export const safeWebFetchTool: ToolDefinition = {
       }
 
       return fetchResult.response;
-    }
-
-    if (!isAllowed(url, config)) {
-      const reason = getBlockReason(url, config);
-      logBlockedUrl(ctx, hostname, reason);
-      return blockedResponse(config, hostname, reason);
     }
 
     if (config.threatFeeds?.urlhaus) {
