@@ -101,6 +101,86 @@ Returns a human-readable reason such as:
 - `not in allowlist`
 - `in blocklist`
 - `blocked by policy`
+- `private or internal IP blocked`
+
+### `isPrivateIp(hostname)`
+
+```ts
+isPrivateIp(hostname: string): boolean
+```
+
+Returns `true` if the hostname matches private/reserved IP patterns or private hostnames.
+
+### `isPrivateHostname(hostname)`
+
+```ts
+isPrivateHostname(hostname: string): boolean
+```
+
+Returns `true` if the hostname matches:
+- `localhost` (exact, case-insensitive)
+- `*.localhost`
+- `localhost.localdomain`
+- `*.local`
+
+## `src/filters/dns.ts`
+
+### `DnsValidationResult`
+
+```ts
+interface DnsValidationResult {
+  allowed: boolean;
+  addresses?: string[];
+  blockedAddress?: string;
+  error?: string;
+}
+```
+
+### `validateDnsResolution(hostname, timeoutMs?)`
+
+```ts
+validateDnsResolution(hostname: string, timeoutMs?: number): Promise<DnsValidationResult>
+```
+
+Resolves the hostname and validates all resolved IPs against private/reserved ranges.
+
+- Returns `allowed: true` if all resolved IPs are public
+- Returns `allowed: false` with `blockedAddress` if any IP is private
+- Returns `allowed: false` with `error` on DNS failure (fail-closed)
+- Default timeout: 5000ms
+
+## `src/filters/redirect.ts`
+
+### `RedirectResult`
+
+```ts
+interface RedirectResult {
+  allowed: boolean;
+  finalUrl?: string;
+  response?: Response;
+  blockReason?: string;
+  redirectChain?: string[];
+}
+```
+
+### `fetchWithRedirectValidation(url, config, options?, maxRedirects?)`
+
+```ts
+fetchWithRedirectValidation(
+  url: string,
+  config: UrlGuardConfig,
+  options?: RequestInit,
+  maxRedirects?: number
+): Promise<RedirectResult>
+```
+
+Fetches URL with manual redirect handling, validating each hop:
+
+1. Checks hostname against policy (`isAllowed`)
+2. Checks for private hostnames (`isPrivateHostname`)
+3. Validates DNS resolution (`validateDnsResolution`)
+4. Blocks protocol downgrades (HTTPS → HTTP) unless `ssrf.allowProtocolDowngrade: true`
+5. Follows redirects up to `maxRedirects` (default: 10)
 
 ## `src/filters/urlhaus.ts`
 
@@ -137,12 +217,16 @@ Tool metadata:
 
 Handler behavior:
 
-1. validate URL param exists
-2. apply local allow/block mode checks
-3. optional URLhaus check if enabled
-4. on URLhaus failure, applies `threatFeeds.mode` (`fail-open` or `fail-closed`)
-5. invoke native `web_fetch` if allowed
-6. return structured block response if denied
+1. Validate URL param exists and extract hostname
+2. Check private IP/hostname blocking (`blockPrivateIps`)
+3. **Enforce policy** — `isAllowed()` against allowlist/blocklist
+4. If scoring enabled, apply score-based decision
+5. If SSRF DNS validation enabled, validate resolved IPs
+6. If SSRF redirect validation enabled, validate each redirect hop
+7. Optional URLhaus check if enabled
+8. On URLhaus failure, applies `threatFeeds.mode` (`fail-open` or `fail-closed`)
+9. Invoke native `web_fetch` if all checks pass
+10. Return structured block response if denied
 
 Block response shape:
 
@@ -151,6 +235,18 @@ Block response shape:
   "error": "URL blocked by policy",
   "hostname": "example.com",
   "reason": "not in allowlist"
+}
+```
+
+Additional fields when scoring enabled:
+
+```json
+{
+  "error": "URL blocked by policy",
+  "hostname": "example.com",
+  "reason": "score below threshold",
+  "score": -8,
+  "scoreSources": [...]
 }
 ```
 
@@ -198,6 +294,40 @@ interface LoggingConfig {
 }
 ```
 
+### `SsrfConfig`
+
+```ts
+interface SsrfConfig {
+  validateDns?: boolean;
+  dnsTimeoutMs?: number;
+  validateRedirects?: boolean;
+  maxRedirects?: number;
+  allowProtocolDowngrade?: boolean;
+}
+```
+
+### `ScoringConfig`
+
+```ts
+interface ScoringConfig {
+  enabled?: boolean;
+  defaultScore?: number;
+  minScore?: number;
+  rules?: ScoringRule[];
+  feedScores?: ScoringFeedScores;
+}
+```
+
+### `ScoreResult`
+
+```ts
+interface ScoreResult {
+  finalScore: number;
+  sources: ScoreSource[];
+  allowed: boolean;
+}
+```
+
 ### `UrlGuardConfig`
 
 ```ts
@@ -205,7 +335,10 @@ interface UrlGuardConfig {
   mode: UrlGuardMode;
   allowlist?: string[];
   blocklist?: string[];
+  blockPrivateIps?: boolean;
+  ssrf?: SsrfConfig;
   threatFeeds?: ThreatFeedsConfig;
+  scoring?: ScoringConfig;
   logging?: LoggingConfig;
 }
 ```

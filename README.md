@@ -108,6 +108,26 @@ Enable URLhaus threat feed lookups:
 - `urlhaus`: Enable URLhaus API lookups
 - `mode`: `fail-open` (allow on API failure) or `fail-closed` (block on API failure)
 
+### SSRF Protections
+
+SSRF protections are enabled by default. Configure if needed:
+
+```json
+{
+  "ssrf": {
+    "validateDns": true,
+    "dnsTimeoutMs": 5000,
+    "validateRedirects": true,
+    "maxRedirects": 10,
+    "allowProtocolDowngrade": false
+  }
+}
+```
+
+- `validateDns`: Resolve hostnames and block if any IP is private/reserved
+- `validateRedirects`: Validate each redirect hop against policy + DNS
+- `allowProtocolDowngrade`: Allow HTTPS → HTTP redirects (not recommended)
+
 ### Trust Scoring
 
 Optional scoring system for fine-grained control:
@@ -129,18 +149,25 @@ Optional scoring system for fine-grained control:
 ```
 
 Score ranges:
-- `+10` to `+7`: Trusted (always allow)
+- `+10` to `+7`: Trusted (skip threat feed checks)
 - `+6` to `+3`: Preferred
 - `+2` to `-2`: Neutral
 - `-3` to `-6`: Suspicious
 - `-7` to `-10`: Blocked
 
+> **Note:** Policy (allowlist/blocklist) is **always enforced first**. A blocked URL cannot bypass policy with a high score.
+
 ## Security Defaults
 
 - Only `http://` and `https://` protocols accepted
 - Private/internal IP targets blocked by default
+- SSRF protections enabled by default:
+  - DNS resolution validation (blocks hostnames resolving to private IPs)
+  - Redirect chain validation (validates each hop, blocks protocol downgrades)
+  - Hostname blocking (`localhost`, `*.local`)
 - URLhaus lookups timeout after 5 seconds
 - Invalid URLs are blocked
+- **Policy is always enforced before scoring** — blocked URLs cannot bypass policy with high scores
 
 ## Logging
 

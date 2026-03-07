@@ -125,3 +125,23 @@ When `threatFeeds.urlhaus: true`, URLhaus runs only after local policy allows th
 
 - `threatFeeds.mode: fail-open` (default): if URLhaus lookup fails, fetch proceeds.
 - `threatFeeds.mode: fail-closed`: if URLhaus lookup fails, fetch is blocked.
+
+## SSRF Protections (`safe_web_fetch`)
+
+When `blockPrivateIps: true` (default), the following protections apply:
+
+**Hostname blocking:**
+- `localhost`, `*.localhost`, `localhost.localdomain`
+- `*.local` (mDNS/Bonjour)
+
+**DNS resolution validation** (`ssrf.validateDns: true`, default):
+- Resolves hostname before fetch
+- Blocks if any resolved IP is private/reserved
+- Fails closed on DNS errors/timeouts
+
+**Redirect validation** (`ssrf.validateRedirects: true`, default):
+- Validates each redirect hop against policy and DNS checks
+- Blocks protocol downgrades (HTTPS → HTTP) by default
+- Enforces `ssrf.maxRedirects` limit (default: 10)
+
+These protections prevent SSRF attacks where an attacker controls DNS or uses redirects to reach internal services.

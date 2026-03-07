@@ -1,6 +1,8 @@
 # Trust Scoring
 
-Issue #3 adds optional trust scoring so URL decisions are based on score thresholds instead of only allow/block matches.
+Trust scoring provides fine-grained URL filtering based on numeric scores, as an **additional layer** on top of policy (allowlist/blocklist).
+
+> **Important:** Policy (allowlist/blocklist) is **always enforced first**. Scoring is applied only to URLs that pass the policy check. A blocked URL cannot bypass policy with a high score.
 
 ## Score Range
 
@@ -72,10 +74,22 @@ plugins:
 
 ## Tool Behavior
 
-- `safe_web_fetch`
-  - uses scoring engine when enabled
-  - includes `score` and `scoreSources` on blocked responses
-  - warns for suspicious allowed results (`-3` to `-6`)
-- `safe_web_search`
-  - filters each result using score threshold
-  - warns for suspicious allowed results when logging is enabled
+Both tools enforce policy **before** scoring:
+
+1. Check `isAllowed()` against allowlist/blocklist — if blocked, return immediately
+2. If scoring enabled, calculate score and apply `minScore` threshold
+3. If threat feeds enabled, apply feed signals to score
+
+### `safe_web_fetch`
+
+- Enforces policy (allowlist/blocklist) first
+- Uses scoring engine when enabled
+- Includes `score` and `scoreSources` on blocked responses
+- Warns for suspicious allowed results (`-3` to `-6`)
+- Applies SSRF protections (DNS validation, redirect validation)
+
+### `safe_web_search`
+
+- Invokes native `web_search` first
+- Filters results: each result URL is checked against policy, then scoring
+- Warns for suspicious allowed results when logging is enabled
