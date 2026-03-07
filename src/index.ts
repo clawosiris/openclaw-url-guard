@@ -17,7 +17,10 @@ interface PluginTool {
   label?: string;
   description: string;
   parameters: Record<string, unknown>;
-  execute: (id: string, params: Record<string, unknown>) => Promise<{
+  execute: (
+    id: string,
+    params: Record<string, unknown>
+  ) => Promise<{
     content: Array<{ type: 'text'; text: string }>;
     details?: unknown;
   }>;
@@ -35,14 +38,17 @@ const plugin = {
   id: 'openclaw-url-guard',
   name: 'URL Guard',
   version: pkg.version,
-  description: 'Guards web tool access with hostname allowlist/blocklist policy and optional URLhaus threat feed integration.',
+  description:
+    'Guards web tool access with hostname allowlist/blocklist policy and optional URLhaus threat feed integration.',
   configSchema,
 
   register(api: OpenClawPluginApi) {
     const pluginConfig = normalizeConfig(api.pluginConfig as UrlGuardConfig | undefined);
-    
+
     api.logger.info(`[url-guard] Registering URL Guard plugin v${pkg.version}`);
-    api.logger.info(`[url-guard] Mode: ${pluginConfig.mode}, Allowlist: ${pluginConfig.allowlist?.length ?? 0} domains`);
+    api.logger.info(
+      `[url-guard] Mode: ${pluginConfig.mode}, Allowlist: ${pluginConfig.allowlist?.length ?? 0} domains`
+    );
 
     // Register safe_web_fetch tool
     api.registerTool({
@@ -95,7 +101,7 @@ const plugin = {
           config: pluginConfig,
           runtime: {
             tools: {
-              async invoke<T = unknown>(name: string, invokeParams: unknown): Promise<T> {
+              async invoke<T = unknown>(name: string, _invokeParams: unknown): Promise<T> {
                 if (name === 'web_search_raw') {
                   throw new Error('web_search_raw not implemented - needs API integration');
                 }
