@@ -1,30 +1,30 @@
 # Policy Enforcement Fixes - Tasks
 
 ## Phase 1: Fix safeFetch.ts
-- [ ] Locate scoring decision logic in safeFetch.ts
-- [ ] Add isAllowed() check BEFORE scoring evaluation
-- [ ] Ensure blocked URLs return early with proper reason
-- [ ] Verify existing tests still pass
+- [x] Locate scoring decision logic in safeFetch.ts
+- [x] Add isAllowed() check BEFORE scoring evaluation
+- [x] Ensure blocked URLs return early with proper reason
+- [x] Verify existing tests still pass
 
 ## Phase 2: Fix safeSearch.ts
-- [ ] Locate scoring decision logic in safeSearch.ts
-- [ ] Add isAllowed() check BEFORE scoring evaluation
-- [ ] Ensure blocked URLs return early with proper reason
+- [x] Locate scoring decision logic in safeSearch.ts
+- [x] Add isAllowed() check BEFORE scoring evaluation
+- [x] Ensure blocked URLs return early with proper reason
 
 ## Phase 3: Add Regression Tests
-- [ ] Create tests/policy-scoring.test.ts
-- [ ] Test: blocklisted URL blocked even with high score
-- [ ] Test: non-allowlisted URL blocked even with high score
-- [ ] Test: allowlisted URL with passing score proceeds
-- [ ] Test: allowlisted URL with failing score blocked
+- [x] Create tests/policy-scoring.test.ts
+- [x] Test: blocklisted URL blocked even with high score
+- [x] Test: non-allowlisted URL blocked even with high score
+- [x] Test: allowlisted URL with passing score proceeds
+- [x] Test: allowlisted URL with failing score blocked
 
 ## Phase 4: Documentation
-- [ ] Update docs/openclaw-integration.md with hook limitations section
-- [ ] Explain hook vs tool-wrapper security model
-- [ ] Recommend disabling native tools for full protection
+- [x] Update docs/openclaw-integration.md with hook limitations section
+- [x] Explain hook vs tool-wrapper security model
+- [x] Recommend disabling native tools for full protection
 
 ## Phase 5: Verify & Ship
-- [ ] Run npm run build
-- [ ] Run npm test
-- [ ] Commit with conventional commit format
-- [ ] Push branch
+- [x] Run npm run build
+- [x] Run npm test
+- [x] Commit with conventional commit format
+- [x] Push branch

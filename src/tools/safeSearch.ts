@@ -34,6 +34,19 @@ function filterResults(
       return true;
     }
 
+    const allowed = isAllowed(url, config);
+    if (!allowed && config.logging?.enabled && config.logging.logBlocked) {
+      const hostname = extractHostname(url);
+      ctx.logger?.info?.('safe_web_search filtered result', {
+        hostname: hostname ?? 'unknown',
+        reason: getBlockReason(url, config),
+      });
+    }
+
+    if (!allowed) {
+      return false;
+    }
+
     if (scoringEnabled) {
       const scoreResult = calculateScore(url, config);
       const hostname = extractHostname(url);
@@ -62,17 +75,7 @@ function filterResults(
 
       return scoreResult.allowed;
     }
-
-    const allowed = isAllowed(url, config);
-    if (!allowed && config.logging?.enabled && config.logging.logBlocked) {
-      const hostname = extractHostname(url);
-      ctx.logger?.info?.('safe_web_search filtered result', {
-        hostname: hostname ?? 'unknown',
-        reason: getBlockReason(url, config),
-      });
-    }
-
-    return allowed;
+    return true;
   });
 }
 

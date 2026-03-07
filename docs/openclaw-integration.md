@@ -169,6 +169,45 @@ URLs with scores below `minScore` are blocked.
 
 When enabled, blocked requests are logged with reasons.
 
+## Security Model: Hook vs Tool Wrapper
+
+### Hook Mode (before_tool_call)
+
+The plugin can intercept `web_fetch` and `web_search` via the `before_tool_call` hook. This provides:
+
+- URL validation for `web_fetch` calls
+- URL validation if `web_search` includes a `url` parameter
+- Limitation: normal `web_search(query=...)` calls pass through without URL checks
+
+Why: the hook fires before the tool executes. For search queries, there is no URL to check yet and URLs appear in the results.
+
+### Tool Wrapper Mode (recommended for full protection)
+
+For complete URL policy enforcement:
+
+1. Disable native tools in your agent config:
+
+```yaml
+tools:
+  deny:
+    - web_fetch
+    - web_search
+```
+
+2. Use guarded tools provided by this plugin:
+
+- `safe_web_fetch`: enforces policy before fetching
+- `safe_web_search`: enforces policy on search, but does not filter URLs that may appear inside arbitrary text fields
+
+### Defense in Depth
+
+For maximum security:
+
+- Use tool wrappers (`safe_web_fetch`, `safe_web_search`)
+- Disable native `web_fetch` and `web_search`
+- Enable `blockPrivateIps: true` (default)
+- Enable SSRF protections: `ssrf.validateDns: true`, `ssrf.validateRedirects: true`
+
 ## Troubleshooting
 
 ### All URLs blocked

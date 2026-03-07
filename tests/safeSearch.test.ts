@@ -52,7 +52,7 @@ describe('safeWebSearchTool threat feed behavior', () => {
     const ctx: ToolContext = {
       config: {
         mode: 'allowlist',
-        allowlist: [],
+        allowlist: ['*.example'],
         scoring: {
           enabled: true,
           defaultScore: 0,
