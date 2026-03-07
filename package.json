@@ -1,6 +1,6 @@
 {
   "name": "@llnvd/openclaw-url-guard",
-  "version": "0.0.4",
+  "version": "0.1.0",
   "description": "OpenClaw plugin for URL allowlisting/blocklisting in web_fetch and web_search tools",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
