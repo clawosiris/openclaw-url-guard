@@ -5,10 +5,12 @@ import type { UrlGuardConfig, UrlGuardMode } from '../src/types';
 
 describe('openclaw-url-guard integration tests', () => {
   it('should export the correct plugin structure', () => {
-    expect(plugin).toHaveProperty('name', '@llnvd/openclaw-url-guard');
+    expect(plugin).toHaveProperty('id', 'openclaw-url-guard');
+    expect(plugin).toHaveProperty('name', 'URL Guard');
     expect(plugin).toHaveProperty('version');
-    expect(plugin).toHaveProperty('tools');
+    expect(plugin).toHaveProperty('register');
     expect(plugin).toHaveProperty('configSchema');
+    expect(typeof plugin.register).toBe('function');
   });
 
   it('should have valid configuration schema', () => {
