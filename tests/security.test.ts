@@ -54,7 +54,7 @@ describe('security hardening', () => {
     it('blocks cloud metadata endpoint', () => {
       const url = 'http://169.254.169.254/latest/meta-data';
       expect(isAllowed(url, config)).toBe(false);
-      expect(getBlockReason(url, config)).toBe('private or internal IP blocked');
+      expect(getBlockReason(url, config)).toBe('private or internal hostname/IP blocked');
     });
   });
 

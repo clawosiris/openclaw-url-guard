@@ -13,6 +13,13 @@ const DEFAULT_CONFIG: UrlGuardConfig = {
   allowlist: [],
   blocklist: [],
   blockPrivateIps: true,
+  ssrf: {
+    validateDns: true,
+    dnsTimeoutMs: 5000,
+    validateRedirects: true,
+    maxRedirects: 10,
+    allowProtocolDowngrade: false,
+  },
   threatFeeds: {
     urlhaus: false,
     mode: 'fail-open',
@@ -62,6 +69,17 @@ export const configSchema = {
     },
     blockPrivateIps: {
       type: 'boolean',
+    },
+    ssrf: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        validateDns: { type: 'boolean' },
+        dnsTimeoutMs: { type: 'number', minimum: 1 },
+        validateRedirects: { type: 'boolean' },
+        maxRedirects: { type: 'number', minimum: 0 },
+        allowProtocolDowngrade: { type: 'boolean' },
+      },
     },
     threatFeeds: {
       type: 'object',
@@ -162,6 +180,20 @@ export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardCon
     allowlist: normalizePatternList(source.allowlist ?? DEFAULT_CONFIG.allowlist),
     blocklist: normalizePatternList(source.blocklist ?? DEFAULT_CONFIG.blocklist),
     blockPrivateIps: source.blockPrivateIps ?? DEFAULT_CONFIG.blockPrivateIps,
+    ssrf: {
+      validateDns: source.ssrf?.validateDns ?? DEFAULT_CONFIG.ssrf?.validateDns,
+      dnsTimeoutMs: Math.max(
+        1,
+        Math.round(source.ssrf?.dnsTimeoutMs ?? DEFAULT_CONFIG.ssrf?.dnsTimeoutMs ?? 5000)
+      ),
+      validateRedirects: source.ssrf?.validateRedirects ?? DEFAULT_CONFIG.ssrf?.validateRedirects,
+      maxRedirects: Math.max(
+        0,
+        Math.round(source.ssrf?.maxRedirects ?? DEFAULT_CONFIG.ssrf?.maxRedirects ?? 10)
+      ),
+      allowProtocolDowngrade:
+        source.ssrf?.allowProtocolDowngrade ?? DEFAULT_CONFIG.ssrf?.allowProtocolDowngrade,
+    },
     threatFeeds: {
       urlhaus: source.threatFeeds?.urlhaus ?? DEFAULT_CONFIG.threatFeeds?.urlhaus,
       mode: source.threatFeeds?.mode ?? DEFAULT_CONFIG.threatFeeds?.mode,

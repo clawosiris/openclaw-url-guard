@@ -19,9 +19,18 @@ function createContext(config: ToolContext['config']): {
   invokeMock: ReturnType<typeof vi.fn>;
 } {
   const invokeMock = vi.fn().mockResolvedValue({ ok: true });
+  const mergedConfig = {
+    ...(config ?? {}),
+    ssrf: {
+      validateDns: false,
+      validateRedirects: false,
+      ...(config?.ssrf ?? {}),
+    },
+  };
+
   return {
     ctx: {
-      config,
+      config: mergedConfig,
       runtime: {
         tools: {
           invoke: invokeMock,

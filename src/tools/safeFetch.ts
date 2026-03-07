@@ -1,5 +1,13 @@
 import { normalizeConfig } from '../config';
-import { extractHostname, getBlockReason, isAllowed, isPrivateIp } from '../filters/matcher';
+import { validateDnsResolution } from '../filters/dns';
+import {
+  extractHostname,
+  getBlockReason,
+  isAllowed,
+  isPrivateHostname,
+  isPrivateIp,
+} from '../filters/matcher';
+import { fetchWithRedirectValidation } from '../filters/redirect';
 import { lookupUrlhaus } from '../filters/urlhaus';
 import { calculateScore } from '../scoring/engine';
 import type {
@@ -87,6 +95,52 @@ function buildFeedResults(urlhausResult: Awaited<ReturnType<typeof lookupUrlhaus
   };
 }
 
+async function executeFetchWithSsrfProtection(
+  url: string,
+  input: WebFetchParams,
+  config: UrlGuardConfig
+): Promise<
+  | { blocked: true; reason: string }
+  | { blocked: false; response?: Response; useRuntimeInvoke: boolean }
+> {
+  const hostname = extractHostname(url);
+  if (!hostname) {
+    return { blocked: true, reason: 'invalid URL' };
+  }
+
+  if (config.ssrf?.validateDns !== false) {
+    const dnsResult = await validateDnsResolution(hostname, config.ssrf?.dnsTimeoutMs);
+    if (!dnsResult.allowed) {
+      return {
+        blocked: true,
+        reason:
+          dnsResult.error ?? `DNS resolved to private IP: ${dnsResult.blockedAddress ?? 'unknown'}`,
+      };
+    }
+  }
+
+  if (config.ssrf?.validateRedirects !== false) {
+    const options = { ...input } as Record<string, unknown>;
+    delete options.url;
+    const redirectResult = await fetchWithRedirectValidation(
+      url,
+      config,
+      options as RequestInit,
+      config.ssrf?.maxRedirects
+    );
+    if (!redirectResult.allowed) {
+      return {
+        blocked: true,
+        reason: redirectResult.blockReason ?? 'redirect validation blocked request',
+      };
+    }
+
+    return { blocked: false, response: redirectResult.response, useRuntimeInvoke: false };
+  }
+
+  return { blocked: false, useRuntimeInvoke: true };
+}
+
 export const safeWebFetchTool: ToolDefinition = {
   name: 'safe_web_fetch',
   description: 'Fetch URL content (filtered by security policy)',
@@ -108,8 +162,12 @@ export const safeWebFetchTool: ToolDefinition = {
 
     const config = normalizeConfig(ctx.config);
     const hostname = extractHostname(url);
-    if (hostname && config.blockPrivateIps && isPrivateIp(hostname)) {
-      const reason = 'private or internal IP blocked';
+    if (
+      hostname &&
+      config.blockPrivateIps &&
+      (isPrivateIp(hostname) || isPrivateHostname(hostname))
+    ) {
+      const reason = 'private or internal hostname/IP blocked';
       logBlockedUrl(ctx, hostname, reason);
       return blockedResponse(config, hostname, reason);
     }
@@ -117,7 +175,17 @@ export const safeWebFetchTool: ToolDefinition = {
     if (config.scoring?.enabled) {
       const preFeedScore = calculateScore(url, config);
       if (preFeedScore.finalScore >= 7 && preFeedScore.allowed) {
-        return ctx.runtime.tools.invoke('web_fetch', params);
+        const fetchResult = await executeFetchWithSsrfProtection(url, input, config);
+        if (fetchResult.blocked) {
+          logBlockedUrl(ctx, hostname, fetchResult.reason, preFeedScore);
+          return blockedResponse(config, hostname, fetchResult.reason, preFeedScore);
+        }
+
+        if (fetchResult.useRuntimeInvoke) {
+          return ctx.runtime.tools.invoke('web_fetch', params);
+        }
+
+        return fetchResult.response;
       }
 
       let feedResults: FeedResults | undefined;
@@ -134,7 +202,17 @@ export const safeWebFetchTool: ToolDefinition = {
       }
 
       logSuspiciousUrl(ctx, hostname, scoreResult);
-      return ctx.runtime.tools.invoke('web_fetch', params);
+      const fetchResult = await executeFetchWithSsrfProtection(url, input, config);
+      if (fetchResult.blocked) {
+        logBlockedUrl(ctx, hostname, fetchResult.reason, scoreResult);
+        return blockedResponse(config, hostname, fetchResult.reason, scoreResult);
+      }
+
+      if (fetchResult.useRuntimeInvoke) {
+        return ctx.runtime.tools.invoke('web_fetch', params);
+      }
+
+      return fetchResult.response;
     }
 
     if (!isAllowed(url, config)) {
@@ -157,7 +235,16 @@ export const safeWebFetchTool: ToolDefinition = {
         return blockedResponse(config, hostname, reason);
       }
     }
+    const fetchResult = await executeFetchWithSsrfProtection(url, input, config);
+    if (fetchResult.blocked) {
+      logBlockedUrl(ctx, hostname, fetchResult.reason);
+      return blockedResponse(config, hostname, fetchResult.reason);
+    }
 
-    return ctx.runtime.tools.invoke('web_fetch', params);
+    if (fetchResult.useRuntimeInvoke) {
+      return ctx.runtime.tools.invoke('web_fetch', params);
+    }
+
+    return fetchResult.response;
   },
 };

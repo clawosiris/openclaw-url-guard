@@ -8,7 +8,7 @@
     "properties": {
       "mode": {
         "type": "string",
-        "enum": ["allowlist", "blocklist"],
+        "enum": ["allowlist", "blocklist", "hybrid"],
         "default": "allowlist"
       },
       "allowlist": {
@@ -22,6 +22,36 @@
       "blockPrivateIps": {
         "type": "boolean",
         "default": true
+      },
+      "ssrf": {
+        "type": "object",
+        "properties": {
+          "validateDns": {
+            "type": "boolean",
+            "default": true,
+            "description": "Resolve DNS and validate IPs before requests"
+          },
+          "dnsTimeoutMs": {
+            "type": "number",
+            "default": 5000,
+            "description": "DNS resolution timeout in milliseconds"
+          },
+          "validateRedirects": {
+            "type": "boolean",
+            "default": true,
+            "description": "Validate each redirect hop against policy"
+          },
+          "maxRedirects": {
+            "type": "number",
+            "default": 10,
+            "description": "Maximum number of redirects to follow"
+          },
+          "allowProtocolDowngrade": {
+            "type": "boolean",
+            "default": false,
+            "description": "Allow HTTPS to HTTP redirects"
+          }
+        }
       },
       "threatFeeds": {
         "type": "object",

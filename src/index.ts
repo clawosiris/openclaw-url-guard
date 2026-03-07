@@ -1,5 +1,11 @@
 import { configSchema, normalizeConfig } from './config';
-import { extractHostname, getBlockReason, isAllowed, isPrivateIp } from './filters/matcher';
+import {
+  extractHostname,
+  getBlockReason,
+  isAllowed,
+  isPrivateHostname,
+  isPrivateIp,
+} from './filters/matcher';
 import { lookupUrlhaus } from './filters/urlhaus';
 import { calculateScore } from './scoring/engine';
 import type { FeedResults, UrlGuardConfig } from './types';
@@ -50,6 +56,10 @@ interface OpenClawPluginApi {
 // Tools we intercept
 const GUARDED_TOOLS = new Set(['web_fetch', 'web_search']);
 
+function sanitizeForLog(input: string): string {
+  return input.replace(/[\x00-\x1F\x7F]/g, '').slice(0, 2048);
+}
+
 /**
  * Check a URL against the guard policy.
  * Returns { allowed: true } or { allowed: false, reason: string }
@@ -66,7 +76,7 @@ async function checkUrl(
   }
 
   // Check private IP blocking
-  if (config.blockPrivateIps && isPrivateIp(hostname)) {
+  if (config.blockPrivateIps && (isPrivateIp(hostname) || isPrivateHostname(hostname))) {
     return { allowed: false, reason: 'Private/internal IP addresses are blocked' };
   }
 
@@ -175,7 +185,9 @@ const plugin = {
       const result = await checkUrl(url, config, api.logger);
 
       if (!result.allowed) {
-        api.logger.info?.(`[url-guard] Blocked ${event.toolName}: ${url} - ${result.reason}`);
+        api.logger.info?.(
+          `[url-guard] Blocked ${event.toolName}: ${sanitizeForLog(url)} - ${sanitizeForLog(result.reason)}`
+        );
         return {
           block: true,
           blockReason: result.reason,
@@ -183,7 +195,7 @@ const plugin = {
       }
 
       // URL is allowed - let the tool execute
-      api.logger.debug?.(`[url-guard] Allowed ${event.toolName}: ${url}`);
+      api.logger.debug?.(`[url-guard] Allowed ${event.toolName}: ${sanitizeForLog(url)}`);
       return;
     });
 
