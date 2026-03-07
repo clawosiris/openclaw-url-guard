@@ -1,7 +1,8 @@
 import { configSchema, normalizeConfig } from './config';
-import { safeWebFetchTool } from './tools/safeFetch';
-import { safeWebSearchTool } from './tools/safeSearch';
-import type { UrlGuardConfig } from './types';
+import { extractHostname, getBlockReason, isAllowed, isPrivateIp } from './filters/matcher';
+import { lookupUrlhaus } from './filters/urlhaus';
+import { calculateScore } from './scoring/engine';
+import type { FeedResults, UrlGuardConfig } from './types';
 import pkg from '../package.json';
 
 // Minimal types matching OpenClaw plugin API
@@ -12,26 +13,118 @@ interface PluginLogger {
   error: (message: string) => void;
 }
 
-interface PluginTool {
-  name: string;
-  label?: string;
-  description: string;
-  parameters: Record<string, unknown>;
-  execute: (
-    id: string,
-    params: Record<string, unknown>
-  ) => Promise<{
-    content: Array<{ type: 'text'; text: string }>;
-    details?: unknown;
-  }>;
+interface BeforeToolCallEvent {
+  toolName: string;
+  params: Record<string, unknown>;
+  runId?: string;
+  toolCallId?: string;
 }
+
+interface BeforeToolCallContext {
+  agentId?: string;
+  sessionKey?: string;
+  sessionId?: string;
+  runId?: string;
+  toolCallId?: string;
+}
+
+interface BeforeToolCallResult {
+  block?: boolean;
+  blockReason?: string;
+  params?: Record<string, unknown>;
+}
+
+type BeforeToolCallHandler = (
+  event: BeforeToolCallEvent,
+  ctx: BeforeToolCallContext
+) => Promise<BeforeToolCallResult | void> | BeforeToolCallResult | void;
 
 interface OpenClawPluginApi {
   id: string;
   name: string;
   pluginConfig?: Record<string, unknown>;
   logger: PluginLogger;
-  registerTool: (tool: PluginTool) => void;
+  on: (hookName: 'before_tool_call', handler: BeforeToolCallHandler) => void;
+}
+
+// Tools we intercept
+const GUARDED_TOOLS = new Set(['web_fetch', 'web_search']);
+
+/**
+ * Check a URL against the guard policy.
+ * Returns { allowed: true } or { allowed: false, reason: string }
+ */
+async function checkUrl(
+  url: string,
+  config: UrlGuardConfig,
+  logger: PluginLogger
+): Promise<{ allowed: true } | { allowed: false; reason: string }> {
+  const hostname = extractHostname(url);
+
+  if (!hostname) {
+    return { allowed: false, reason: 'Invalid URL format' };
+  }
+
+  // Check private IP blocking
+  if (config.blockPrivateIps && isPrivateIp(hostname)) {
+    return { allowed: false, reason: 'Private/internal IP addresses are blocked' };
+  }
+
+  // Check allowlist/blocklist policy
+  if (!isAllowed(url, config)) {
+    const reason = getBlockReason(url, config);
+    return { allowed: false, reason: `URL blocked: ${reason}` };
+  }
+
+  // Check threat feeds if enabled
+  let feedResults: FeedResults | undefined;
+  if (config.threatFeeds?.urlhaus) {
+    try {
+      const urlhausResult = await lookupUrlhaus(url);
+      if (urlhausResult.listed) {
+        return {
+          allowed: false,
+          reason: `URL blocked by threat feed: ${urlhausResult.reason ?? 'listed in URLhaus'}`,
+        };
+      }
+      if (urlhausResult.feedSignals) {
+        feedResults = { signals: urlhausResult.feedSignals };
+      }
+      if (urlhausResult.unavailable) {
+        feedResults = { unavailable: true, reason: urlhausResult.reason };
+        if (config.threatFeeds.mode === 'fail-closed') {
+          return {
+            allowed: false,
+            reason: 'Threat feed unavailable and fail-closed mode is enabled',
+          };
+        }
+        logger.warn?.(`[url-guard] Threat feed unavailable: ${urlhausResult.reason}`);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.warn?.(`[url-guard] Threat feed lookup failed: ${message}`);
+      if (config.threatFeeds.mode === 'fail-closed') {
+        return {
+          allowed: false,
+          reason: 'Threat feed lookup failed and fail-closed mode is enabled',
+        };
+      }
+    }
+  }
+
+  // Apply scoring if enabled
+  if (config.scoring?.enabled) {
+    const scoreResult = calculateScore(url, config, feedResults);
+    if (!scoreResult.allowed) {
+      const sources = scoreResult.sources.map((s) => s.source).join(', ');
+      return {
+        allowed: false,
+        reason: `URL blocked by scoring (score: ${scoreResult.finalScore}, sources: ${sources})`,
+      };
+    }
+  }
+
+  return { allowed: true };
 }
 
 const plugin = {
@@ -43,93 +136,62 @@ const plugin = {
   configSchema,
 
   register(api: OpenClawPluginApi) {
-    const pluginConfig = normalizeConfig(api.pluginConfig as UrlGuardConfig | undefined);
+    const config = normalizeConfig(api.pluginConfig as UrlGuardConfig | undefined);
 
     api.logger.info(`[url-guard] Registering URL Guard plugin v${pkg.version}`);
     api.logger.info(
-      `[url-guard] Mode: ${pluginConfig.mode}, Allowlist: ${pluginConfig.allowlist?.length ?? 0} domains`
+      `[url-guard] Mode: ${config.mode}, Allowlist: ${config.allowlist?.length ?? 0} domains, ` +
+        `Blocklist: ${config.blocklist?.length ?? 0} domains`
     );
 
-    // Register safe_web_fetch tool
-    api.registerTool({
-      name: 'web_fetch',
-      label: 'Web Fetch (Guarded)',
-      description: safeWebFetchTool.description,
-      parameters: safeWebFetchTool.parameters,
-      async execute(_id: string, params: Record<string, unknown>) {
-        const ctx = {
-          config: pluginConfig,
-          runtime: {
-            tools: {
-              async invoke<T = unknown>(name: string, invokeParams: unknown): Promise<T> {
-                if (name === 'web_fetch_raw') {
-                  const p = invokeParams as { url: string };
-                  const response = await fetch(p.url);
-                  return { content: await response.text(), status: response.status } as T;
-                }
-                throw new Error(`Unknown tool: ${name}`);
-              },
-            },
-          },
-          logger: api.logger,
-        };
+    if (config.threatFeeds?.urlhaus) {
+      api.logger.info(
+        `[url-guard] URLhaus threat feed enabled (mode: ${config.threatFeeds.mode ?? 'fail-open'})`
+      );
+    }
 
-        try {
-          const result = await safeWebFetchTool.handler(params, ctx);
-          return {
-            content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-            details: undefined,
-          };
-        } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : String(error);
-          return {
-            content: [{ type: 'text' as const, text: `Error: ${message}` }],
-            details: { error: true },
-          };
-        }
-      },
+    if (config.scoring?.enabled) {
+      api.logger.info(
+        `[url-guard] Scoring enabled (minScore: ${config.scoring.minScore ?? -6}, ` +
+          `rules: ${config.scoring.rules?.length ?? 0})`
+      );
+    }
+
+    // Register the before_tool_call hook to intercept web_fetch and web_search
+    api.on('before_tool_call', async (event, _ctx) => {
+      // Only intercept guarded tools
+      if (!GUARDED_TOOLS.has(event.toolName)) {
+        return;
+      }
+
+      // Extract URL from params
+      const url = event.params.url as string | undefined;
+      if (!url || typeof url !== 'string') {
+        // No URL parameter - let it through (tool will handle the error)
+        return;
+      }
+
+      // Check the URL against our policy
+      const result = await checkUrl(url, config, api.logger);
+
+      if (!result.allowed) {
+        api.logger.info?.(`[url-guard] Blocked ${event.toolName}: ${url} - ${result.reason}`);
+        return {
+          block: true,
+          blockReason: result.reason,
+        };
+      }
+
+      // URL is allowed - let the tool execute
+      api.logger.debug?.(`[url-guard] Allowed ${event.toolName}: ${url}`);
+      return;
     });
 
-    // Register safe_web_search tool
-    api.registerTool({
-      name: 'web_search',
-      label: 'Web Search (Guarded)',
-      description: safeWebSearchTool.description,
-      parameters: safeWebSearchTool.parameters,
-      async execute(_id: string, params: Record<string, unknown>) {
-        const ctx = {
-          config: pluginConfig,
-          runtime: {
-            tools: {
-              async invoke<T = unknown>(name: string, _invokeParams: unknown): Promise<T> {
-                if (name === 'web_search_raw') {
-                  throw new Error('web_search_raw not implemented - needs API integration');
-                }
-                throw new Error(`Unknown tool: ${name}`);
-              },
-            },
-          },
-          logger: api.logger,
-        };
-
-        try {
-          const result = await safeWebSearchTool.handler(params, ctx);
-          return {
-            content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-            details: undefined,
-          };
-        } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : String(error);
-          return {
-            content: [{ type: 'text' as const, text: `Error: ${message}` }],
-            details: { error: true },
-          };
-        }
-      },
-    });
-
-    api.logger.info('[url-guard] Tools registered: web_fetch, web_search');
+    api.logger.info('[url-guard] Hook registered for: web_fetch, web_search');
   },
 };
 
 export default plugin;
+
+// Export internals for testing
+export { checkUrl, GUARDED_TOOLS };

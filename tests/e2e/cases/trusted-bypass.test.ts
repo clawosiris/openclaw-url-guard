@@ -1,31 +1,44 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestContext, invokeTools } from '../harness';
-import { scoringEnabledConfig } from '../fixtures/config';
-import { trustedUrls } from '../fixtures/test-urls';
+import { describe, expect, it } from 'vitest';
+import { invokeToolWithHook } from '../harness';
 
-describe('e2e: trusted score bypass', () => {
-  const originalFetch = globalThis.fetch;
+describe('e2e: trusted URL bypass', () => {
+  it('allows URLs in allowlist', async () => {
+    const result = await invokeToolWithHook(
+      'web_fetch',
+      { url: 'https://docs.python.org/3/library/index.html' },
+      {
+        mode: 'allowlist',
+        allowlist: ['docs.python.org', 'developer.mozilla.org'],
+      }
+    );
 
-  beforeEach(() => {
-    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    expect(result.blocked).toBe(false);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    globalThis.fetch = originalFetch;
+  it('allows wildcard patterns in allowlist', async () => {
+    const result = await invokeToolWithHook(
+      'web_fetch',
+      { url: 'https://api.github.com/repos/test/test' },
+      {
+        mode: 'allowlist',
+        allowlist: ['*.github.com'],
+      }
+    );
+
+    expect(result.blocked).toBe(false);
   });
 
-  it('skips URLhaus for trusted URLs and forwards to native web_fetch', async () => {
-    const testContext = createTestContext(scoringEnabledConfig, {
-      webFetchResult: { ok: true, source: 'native-web-fetch' },
-    });
+  it('blocks URLs not in allowlist', async () => {
+    const result = await invokeToolWithHook(
+      'web_fetch',
+      { url: 'https://random-site.com/page' },
+      {
+        mode: 'allowlist',
+        allowlist: ['docs.python.org', 'developer.mozilla.org'],
+      }
+    );
 
-    const result = await invokeTools('safe_web_fetch', { url: trustedUrls[0] }, testContext);
-
-    expect(result).toEqual({ ok: true, source: 'native-web-fetch' });
-    expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
-    expect(testContext.invokeMock).toHaveBeenCalledWith('web_fetch', {
-      url: trustedUrls[0],
-    });
+    expect(result.blocked).toBe(true);
+    expect(result.reason).toContain('not in allowlist');
   });
 });

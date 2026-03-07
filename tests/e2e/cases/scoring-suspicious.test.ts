@@ -1,30 +1,62 @@
 import { describe, expect, it } from 'vitest';
-import { createTestContext, invokeTools } from '../harness';
-import { scoringEnabledConfig } from '../fixtures/config';
-import { suspiciousUrls } from '../fixtures/test-urls';
+import { invokeToolWithHook } from '../harness';
 
-describe('e2e: suspicious scoring', () => {
-  it('allows suspicious URL and emits warning log', async () => {
-    const testContext = createTestContext(scoringEnabledConfig, {
-      webFetchResult: { ok: true, source: 'native-web-fetch' },
-    });
-
-    const result = await invokeTools('safe_web_fetch', { url: suspiciousUrls[0] }, testContext);
-
-    expect(result).toEqual({ ok: true, source: 'native-web-fetch' });
-    expect(testContext.invokeMock).toHaveBeenCalledWith('web_fetch', {
-      url: suspiciousUrls[0],
-    });
-    expect(testContext.logger.warn).toHaveBeenCalledWith('safe_web_fetch suspicious URL allowed', {
-      hostname: 'suspicious.test',
-      score: -4,
-      scoreSources: [
-        {
-          score: -4,
-          source: 'static:suspicious.test',
-          reason: 'watchlist',
+describe('e2e: scoring system', () => {
+  it('blocks URLs below minimum score threshold', async () => {
+    const result = await invokeToolWithHook(
+      'web_fetch',
+      { url: 'https://suspicious-site.com/page' },
+      {
+        mode: 'allowlist',
+        allowlist: ['suspicious-site.com'], // In allowlist but has bad score
+        scoring: {
+          enabled: true,
+          minScore: 0,
+          defaultScore: 5,
+          rules: [{ domain: 'suspicious-site.com', score: -5, reason: 'Known suspicious' }],
         },
-      ],
-    });
+      }
+    );
+
+    expect(result.blocked).toBe(true);
+    expect(result.reason).toContain('scoring');
+  });
+
+  it('allows URLs meeting minimum score threshold', async () => {
+    const result = await invokeToolWithHook(
+      'web_fetch',
+      { url: 'https://trusted-site.com/page' },
+      {
+        mode: 'allowlist',
+        allowlist: ['trusted-site.com'],
+        scoring: {
+          enabled: true,
+          minScore: 0,
+          defaultScore: 5,
+          rules: [{ domain: 'trusted-site.com', score: 10, reason: 'Highly trusted' }],
+        },
+      }
+    );
+
+    expect(result.blocked).toBe(false);
+  });
+
+  it('uses default score when no rule matches', async () => {
+    const result = await invokeToolWithHook(
+      'web_fetch',
+      { url: 'https://unknown-site.com/page' },
+      {
+        mode: 'allowlist',
+        allowlist: ['unknown-site.com'],
+        scoring: {
+          enabled: true,
+          minScore: 0,
+          defaultScore: 5, // Above minScore, should allow
+          rules: [],
+        },
+      }
+    );
+
+    expect(result.blocked).toBe(false);
   });
 });

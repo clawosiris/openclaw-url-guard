@@ -1,73 +1,109 @@
-import { vi } from 'vitest';
-import plugin from '../../src';
-import type { ToolContext, ToolDefinition, UrlGuardConfig } from '../../src/types';
+import plugin, { checkUrl, GUARDED_TOOLS } from '../../src/index';
+import { normalizeConfig } from '../../src/config';
+import type { UrlGuardConfig } from '../../src/types';
 
-export interface E2ETestContext {
-  ctx: ToolContext;
-  invokeMock: ReturnType<typeof vi.fn>;
-  logger: {
-    debug: ReturnType<typeof vi.fn>;
-    info: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
-}
+// Mock logger
+const mockLogger = {
+  debug: (_msg: string) => {},
+  info: (_msg: string) => {},
+  warn: (_msg: string) => {},
+  error: (_msg: string) => {},
+};
 
-interface CreateTestContextOptions {
-  webFetchResult?: unknown;
-  webSearchResult?: unknown;
-}
-
-export function createTestContext(
-  config: UrlGuardConfig,
-  options: CreateTestContextOptions = {}
-): E2ETestContext {
-  const logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-  };
-
-  const invokeMock = vi.fn(async (name: string, params: unknown) => {
-    if (name === 'web_fetch') {
-      return options.webFetchResult ?? { ok: true, params };
-    }
-
-    if (name === 'web_search') {
-      return options.webSearchResult ?? { results: [] };
-    }
-
-    throw new Error(`Unexpected native tool call: ${name}`);
-  });
-
-  return {
-    ctx: {
-      config,
-      runtime: {
-        tools: {
-          invoke: invokeMock,
-        },
-      },
-      logger,
-    },
-    invokeMock,
-    logger,
-  };
-}
-
-function getToolByName(name: string): ToolDefinition {
-  const tool = plugin.tools.find((candidate) => candidate.name === name);
-  if (!tool) {
-    throw new Error(`Unknown plugin tool: ${name}`);
-  }
-
-  return tool;
-}
-
-export async function invokeTools(
+/**
+ * Simulates calling a guarded tool through the hook system.
+ * Returns the hook result (block/allow decision).
+ */
+export async function invokeToolWithHook(
   toolName: string,
   params: Record<string, unknown>,
-  testContext: E2ETestContext
-): Promise<unknown> {
-  const tool = getToolByName(toolName);
-  return tool.handler(params, testContext.ctx);
+  configOverrides: Partial<UrlGuardConfig> = {}
+): Promise<{ blocked: boolean; reason?: string }> {
+  // Check if this tool is even guarded
+  if (!GUARDED_TOOLS.has(toolName)) {
+    return { blocked: false };
+  }
+
+  // Get URL from params
+  const url = params.url as string | undefined;
+  if (!url || typeof url !== 'string') {
+    return { blocked: false };
+  }
+
+  // Merge with default config
+  const baseConfig: UrlGuardConfig = {
+    mode: 'allowlist',
+    allowlist: [],
+    blocklist: [],
+    blockPrivateIps: true,
+  };
+  const config = normalizeConfig({ ...baseConfig, ...configOverrides });
+
+  // Run the check
+  const result = await checkUrl(url, config, mockLogger);
+
+  if (!result.allowed) {
+    return { blocked: true, reason: result.reason };
+  }
+
+  return { blocked: false };
+}
+
+/**
+ * Get the plugin for inspection.
+ */
+export function getPlugin() {
+  return plugin;
+}
+
+/**
+ * Create a mock API for testing registration.
+ */
+export function createMockApi(config: Partial<UrlGuardConfig> = {}) {
+  let registeredHandler: ((event: unknown, ctx: unknown) => Promise<unknown> | unknown) | null =
+    null;
+
+  const api = {
+    id: 'openclaw-url-guard',
+    name: 'URL Guard',
+    pluginConfig: config,
+    logger: mockLogger,
+    on: (
+      hookName: string,
+      handler: (event: unknown, ctx: unknown) => Promise<unknown> | unknown
+    ) => {
+      if (hookName === 'before_tool_call') {
+        registeredHandler = handler;
+      }
+    },
+    // Test helper to invoke the registered hook
+    async invokeHook(
+      toolName: string,
+      params: Record<string, unknown>
+    ): Promise<{ block?: boolean; blockReason?: string } | void> {
+      if (!registeredHandler) {
+        throw new Error('No handler registered');
+      }
+      return (await registeredHandler({ toolName, params }, {})) as {
+        block?: boolean;
+        blockReason?: string;
+      } | void;
+    },
+  };
+
+  return api;
+}
+
+/**
+ * Test that the plugin registers correctly and hooks work.
+ */
+export async function testHookRegistration(
+  config: Partial<UrlGuardConfig>
+): Promise<{ registered: boolean; handler: unknown }> {
+  const api = createMockApi(config);
+  plugin.register(api as unknown as Parameters<typeof plugin.register>[0]);
+  return {
+    registered: true,
+    handler: api.invokeHook,
+  };
 }
