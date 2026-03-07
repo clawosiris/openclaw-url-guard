@@ -37,6 +37,11 @@ function getErrorMessage(payload: unknown): string | null {
     return record.message;
   }
 
+  // Check for blockReason from hook
+  if (typeof record.blockReason === 'string') {
+    return record.blockReason;
+  }
+
   return null;
 }
 
@@ -117,33 +122,84 @@ function extractResultBody(payload: unknown): Record<string, unknown> | null {
   return record;
 }
 
+/**
+ * Check if the response indicates the tool call was blocked by a hook.
+ */
+function isBlockedByHook(raw: ToolCallResponse): { blocked: boolean; reason?: string } {
+  const result = extractResultBody(raw.body);
+  const errorMessage = getErrorMessage(raw.body);
+
+  // Check for explicit block indicators
+  if (result?.blocked === true) {
+    return { blocked: true, reason: result.reason as string | undefined };
+  }
+
+  // Check error message for block-related keywords
+  if (errorMessage) {
+    const lower = errorMessage.toLowerCase();
+    if (
+      lower.includes('blocked') ||
+      lower.includes('not in allowlist') ||
+      lower.includes('blocklist') ||
+      lower.includes('policy') ||
+      lower.includes('url guard') ||
+      lower.includes('threat feed')
+    ) {
+      return { blocked: true, reason: errorMessage };
+    }
+  }
+
+  // HTTP 403 often indicates blocked
+  if (raw.status === 403) {
+    return { blocked: true, reason: errorMessage ?? 'Forbidden' };
+  }
+
+  return { blocked: false };
+}
+
+/**
+ * Call web_fetch through the OpenClaw gateway.
+ * With url-guard plugin, this will be intercepted by the before_tool_call hook.
+ */
+export async function callWebFetch(baseUrl: string, url: string): Promise<NormalizedFetchResult> {
+  const raw = await callTool(baseUrl, 'web_fetch', { url });
+  const blockCheck = isBlockedByHook(raw);
+
+  return {
+    blocked: blockCheck.blocked,
+    reason: blockCheck.reason,
+    url,
+    raw,
+  };
+}
+
+/**
+ * Call web_search through the OpenClaw gateway.
+ * With url-guard plugin, this will be intercepted by the before_tool_call hook.
+ */
+export async function callWebSearch(
+  baseUrl: string,
+  query: string
+): Promise<NormalizedFetchResult> {
+  const raw = await callTool(baseUrl, 'web_search', { query });
+  const blockCheck = isBlockedByHook(raw);
+
+  return {
+    blocked: blockCheck.blocked,
+    reason: blockCheck.reason,
+    url: query,
+    raw,
+  };
+}
+
+/**
+ * @deprecated Use callWebFetch instead. This alias exists for backward compatibility.
+ */
 export async function callSafeWebFetch(
   baseUrl: string,
   url: string
 ): Promise<NormalizedFetchResult> {
-  const raw = await callTool(baseUrl, 'safe_web_fetch', { url });
-  const result = extractResultBody(raw.body);
-
-  const blocked =
-    result?.blocked === true ||
-    (typeof result?.error === 'string' && result.error.toLowerCase().includes('blocked'));
-
-  const reason =
-    typeof result?.reason === 'string'
-      ? result.reason
-      : typeof result?.error === 'string'
-        ? result.error
-        : undefined;
-
-  const policy = typeof result?.policy === 'string' ? result.policy : undefined;
-
-  return {
-    blocked,
-    reason,
-    policy,
-    url: typeof result?.url === 'string' ? result.url : url,
-    raw,
-  };
+  return callWebFetch(baseUrl, url);
 }
 
 export async function checkHealth(baseUrl: string): Promise<boolean> {
@@ -155,31 +211,4 @@ export async function checkHealth(baseUrl: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Attempt to call native web_fetch directly (should fail when tools.deny is configured)
- */
-export async function callNativeWebFetch(
-  baseUrl: string,
-  url: string
-): Promise<NormalizedFetchResult> {
-  const raw = await callTool(baseUrl, 'web_fetch', { url });
-
-  // Check if the tool was denied/not found
-  const errorMessage = getErrorMessage(raw.body);
-  const isDenied =
-    raw.status >= 400 ||
-    (errorMessage &&
-      (errorMessage.toLowerCase().includes('denied') ||
-        errorMessage.toLowerCase().includes('not found') ||
-        errorMessage.toLowerCase().includes('not available') ||
-        errorMessage.toLowerCase().includes('unknown tool')));
-
-  return {
-    blocked: isDenied ?? false,
-    reason: errorMessage ?? undefined,
-    url,
-    raw,
-  };
 }

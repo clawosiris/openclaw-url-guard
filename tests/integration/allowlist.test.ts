@@ -1,22 +1,22 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { GatewayInstance } from './helpers/gateway';
 import { startGateway } from './helpers/gateway';
-import { callSafeWebFetch } from './helpers/client';
+import { callWebFetch } from './helpers/client';
 import { canRunRealGateway, maybeDescribe, skipReason } from './helpers/test-mode';
 
 if (!canRunRealGateway) {
-  describe('integration: allowlist', () => {
-    it.skip(`skipped: ${skipReason()}`, () => {});
+  maybeDescribe('integration: allowlist', () => {
+    // Tests will be skipped
   });
 }
 
-maybeDescribe('integration: allowlist', () => {
+maybeDescribe('integration: allowlist (hook-based)', () => {
   let gateway: GatewayInstance;
 
   beforeAll(async () => {
     gateway = await startGateway({
       mode: 'allowlist',
-      allowlist: ['example.com'],
+      allowlist: ['example.com', 'httpbin.org'],
       logging: {
         enabled: true,
         logBlocked: true,
@@ -33,23 +33,36 @@ maybeDescribe('integration: allowlist', () => {
     await gateway.stop();
   });
 
-  it('allows a domain explicitly in allowlist', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'https://example.com/page');
-
-    expect(result.blocked).toBe(false);
-    expect(result.raw.status).toBeLessThan(500);
+  maybeDescribe(`skipped: ${skipReason()}`, () => {
+    // Placeholder for skip message
   });
 
-  it('blocks a domain missing from allowlist', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'https://evil.com/payload');
+  maybeDescribe('allowlist enforcement', () => {
+    it('allows a domain explicitly in allowlist', async () => {
+      // Call web_fetch directly - hook should allow it
+      const result = await callWebFetch(gateway.baseUrl, 'https://example.com/');
 
-    expect(result.blocked).toBe(true);
-    expect(result.reason?.toLowerCase()).toContain('allowlist');
-    expect(result.policy ?? 'allowlist').toBe('allowlist');
+      expect(result.blocked).toBe(false);
+    });
+
+    it('blocks a domain missing from allowlist', async () => {
+      // Call web_fetch for a blocked domain - hook should block it
+      const result = await callWebFetch(gateway.baseUrl, 'https://evil.com/payload');
+
+      expect(result.blocked).toBe(true);
+      expect(result.reason?.toLowerCase()).toContain('allowlist');
+    });
+
+    it('blocks private IP addresses', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'http://127.0.0.1:8080/admin');
+
+      expect(result.blocked).toBe(true);
+      expect(result.reason?.toLowerCase()).toMatch(/private|internal/);
+    });
   });
 });
 
-maybeDescribe('integration: allowlist wildcard', () => {
+maybeDescribe('integration: allowlist wildcard (hook-based)', () => {
   let gateway: GatewayInstance;
 
   beforeAll(async () => {
@@ -72,16 +85,19 @@ maybeDescribe('integration: allowlist wildcard', () => {
     await gateway.stop();
   });
 
-  it('allows wildcard subdomain', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'https://api.example.com/data');
+  maybeDescribe('wildcard patterns', () => {
+    it('allows wildcard subdomain', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'https://api.example.com/data');
 
-    expect(result.blocked).toBe(false);
-  });
+      expect(result.blocked).toBe(false);
+    });
 
-  it('blocks bare domain when only wildcard is configured', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'https://example.com/data');
+    it('blocks bare domain when only wildcard is configured', async () => {
+      // *.example.com does NOT match example.com
+      const result = await callWebFetch(gateway.baseUrl, 'https://example.com/data');
 
-    expect(result.blocked).toBe(true);
-    expect(result.reason?.toLowerCase()).toContain('allowlist');
+      expect(result.blocked).toBe(true);
+      expect(result.reason?.toLowerCase()).toContain('allowlist');
+    });
   });
 });

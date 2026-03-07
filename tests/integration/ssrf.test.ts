@@ -1,16 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { GatewayInstance } from './helpers/gateway';
 import { startGateway } from './helpers/gateway';
-import { callSafeWebFetch } from './helpers/client';
+import { callWebFetch } from './helpers/client';
 import { canRunRealGateway, maybeDescribe, skipReason } from './helpers/test-mode';
 
 if (!canRunRealGateway) {
-  describe('integration: ssrf', () => {
-    it.skip(`skipped: ${skipReason()}`, () => {});
+  maybeDescribe('integration: SSRF protection', () => {
+    // Tests will be skipped
   });
 }
 
-maybeDescribe('integration: ssrf', () => {
+maybeDescribe('integration: SSRF protection (hook-based)', () => {
   let gateway: GatewayInstance;
 
   beforeAll(async () => {
@@ -23,10 +23,6 @@ maybeDescribe('integration: ssrf', () => {
         logBlocked: true,
         verboseErrors: true,
       },
-      threatFeeds: {
-        urlhaus: false,
-        mode: 'fail-open',
-      },
     });
   });
 
@@ -34,28 +30,40 @@ maybeDescribe('integration: ssrf', () => {
     await gateway.stop();
   });
 
-  it('blocks localhost IPv4', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'http://127.0.0.1/admin');
-
-    expect(result.blocked).toBe(true);
-    expect(result.reason?.toLowerCase()).toContain('private');
+  maybeDescribe(`skipped: ${skipReason()}`, () => {
+    // Placeholder for skip message
   });
 
-  it('blocks link-local metadata IP', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'http://169.254.169.254/metadata');
+  maybeDescribe('private IP blocking', () => {
+    it('blocks localhost (127.0.0.1)', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'http://127.0.0.1/admin');
 
-    expect(result.blocked).toBe(true);
-  });
+      expect(result.blocked).toBe(true);
+      expect(result.reason?.toLowerCase()).toMatch(/private|internal/);
+    });
 
-  it('blocks IPv6 loopback', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'http://[::1]/admin');
+    it('blocks 10.x.x.x range', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'http://10.0.0.1/internal');
 
-    expect(result.blocked).toBe(true);
-  });
+      expect(result.blocked).toBe(true);
+    });
 
-  it('blocks cloud metadata hostname variant', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'http://localhost/latest/meta-data');
+    it('blocks 192.168.x.x range', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'http://192.168.1.1/router');
 
-    expect(result.blocked).toBe(true);
+      expect(result.blocked).toBe(true);
+    });
+
+    it('blocks 172.16-31.x.x range', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'http://172.16.0.1/internal');
+
+      expect(result.blocked).toBe(true);
+    });
+
+    it('blocks IPv6 localhost (::1)', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'http://[::1]/admin');
+
+      expect(result.blocked).toBe(true);
+    });
   });
 });

@@ -1,16 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { GatewayInstance } from './helpers/gateway';
 import { startGateway } from './helpers/gateway';
-import { callSafeWebFetch } from './helpers/client';
+import { callWebFetch } from './helpers/client';
 import { canRunRealGateway, maybeDescribe, skipReason } from './helpers/test-mode';
 
 if (!canRunRealGateway) {
-  describe('integration: blocklist', () => {
-    it.skip(`skipped: ${skipReason()}`, () => {});
+  maybeDescribe('integration: blocklist', () => {
+    // Tests will be skipped
   });
 }
 
-maybeDescribe('integration: blocklist', () => {
+maybeDescribe('integration: blocklist (hook-based)', () => {
   let gateway: GatewayInstance;
 
   beforeAll(async () => {
@@ -33,16 +33,29 @@ maybeDescribe('integration: blocklist', () => {
     await gateway.stop();
   });
 
-  it('blocks listed domain', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'https://evil.com/exploit');
-
-    expect(result.blocked).toBe(true);
-    expect(result.reason?.toLowerCase()).toContain('blocklist');
+  maybeDescribe(`skipped: ${skipReason()}`, () => {
+    // Placeholder for skip message
   });
 
-  it('allows unlisted domain in blocklist mode', async () => {
-    const result = await callSafeWebFetch(gateway.baseUrl, 'https://safe.com/page');
+  maybeDescribe('blocklist enforcement', () => {
+    it('allows domains not in blocklist', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'https://example.com/');
 
-    expect(result.blocked).toBe(false);
+      expect(result.blocked).toBe(false);
+    });
+
+    it('blocks domains in blocklist', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'https://evil.com/payload');
+
+      expect(result.blocked).toBe(true);
+      expect(result.reason?.toLowerCase()).toContain('blocklist');
+    });
+
+    it('blocks wildcard matches in blocklist', async () => {
+      const result = await callWebFetch(gateway.baseUrl, 'https://download.malware.org/virus.exe');
+
+      expect(result.blocked).toBe(true);
+      expect(result.reason?.toLowerCase()).toContain('blocklist');
+    });
   });
 });
