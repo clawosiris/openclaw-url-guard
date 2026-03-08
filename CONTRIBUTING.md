@@ -168,6 +168,35 @@ chore: update dependencies
 test: add edge case tests for wildcards
 ```
 
+## Release Checklist
+
+For maintainers publishing a new release:
+
+### Pre-release
+
+1. [ ] All tests pass: `npm run check`
+2. [ ] Update version in `package.json`
+3. [ ] Update `CHANGELOG.md` with release notes
+4. [ ] Commit: `git commit -m "chore: prepare release vX.Y.Z"`
+
+### Release
+
+1. [ ] Create and push git tag:
+   ```bash
+   git tag -s vX.Y.Z -m "Release vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+2. [ ] Verify build: `npm run clean && npm run build`
+3. [ ] Dry-run publish: `npm pack` and inspect tarball contents
+4. [ ] Publish to npm: `npm publish --access public`
+5. [ ] Create release on Codeberg with changelog excerpt
+
+### Post-release
+
+1. [ ] Verify installation: `npm install @llnvd/openclaw-url-guard@X.Y.Z` in a fresh environment
+2. [ ] Update any dependent projects
+3. [ ] Announce if significant (Discord, etc.)
+
 ## Questions?
 
 Open an issue on [Codeberg](https://codeberg.org/llnvd/openclaw-url-guard/issues).

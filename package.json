@@ -2,10 +2,42 @@
   "name": "@llnvd/openclaw-url-guard",
   "version": "0.2.0",
   "description": "OpenClaw plugin for URL allowlisting/blocklisting in web_fetch and web_search tools",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://codeberg.org/llnvd/openclaw-url-guard.git"
+  },
+  "homepage": "https://codeberg.org/llnvd/openclaw-url-guard",
+  "bugs": {
+    "url": "https://codeberg.org/llnvd/openclaw-url-guard/issues"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "security",
+    "url-filter",
+    "allowlist",
+    "blocklist",
+    "ssrf-protection"
+  ],
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js",
+      "require": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist/src",
+    "LICENSE",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run clean && npm run build && npm run test",
     "test": "vitest run",
     "test:e2e": "vitest run tests/e2e/",
     "test:integration": "INTEGRATION_TESTS=true vitest run tests/integration/",
@@ -21,6 +53,9 @@
       "oxlint --fix",
       "prettier --write"
     ]
+  },
+  "engines": {
+    "node": ">=20"
   },
   "devDependencies": {
     "@types/node": "^25.3.5",
