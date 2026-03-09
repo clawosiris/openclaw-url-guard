@@ -1,5 +1,54 @@
 # Contributing to openclaw-url-guard
 
+## AI Assistance & Copyright
+
+This project welcomes contributions that use AI assistance (Copilot, Claude, ChatGPT, Codex, etc.), but we require documentation of human creative contribution to establish clear authorship and copyright.
+
+### Why This Matters
+
+Under current copyright law, AI-generated content without meaningful human creative input may not be copyrightable. To ensure all contributions to this project have clear copyright status, we require contributors to document their human creative role when AI tools are used.
+
+### Requirements
+
+When submitting a PR that involved AI assistance, you must document:
+
+1. **Conception** — The problem you identified and the solution you designed
+2. **Direction** — The prompts, instructions, or guidance you provided to AI tools
+3. **Selection** — Alternatives you considered or rejected based on your judgment
+4. **Modification** — Changes you made to AI-generated output
+5. **Integration** — Architectural decisions about how the code fits the project
+
+### What Qualifies as Human Creative Contribution
+
+✅ **Sufficient:**
+- Designing the approach and using AI to implement it
+- Iteratively refining AI output through multiple prompt cycles
+- Selecting from multiple AI-generated options based on technical judgment
+- Substantially editing or restructuring AI output
+- Integrating AI output into existing architecture with modifications
+
+❌ **Insufficient:**
+- Single-prompt generation with no review or modification
+- Copy-pasting AI output without understanding or verification
+- Using AI to generate code you cannot explain or maintain
+
+### Documentation
+
+The PR template includes an AI Assistance Disclosure section. Complete it honestly — this documentation may be important for establishing the project's copyright status.
+
+### Commit Trailers (Optional)
+
+For granular tracking, you may add commit trailers:
+
+```
+feat: add rate limiting to threat feed updates
+
+AI-Assisted: claude
+Human-Role: conception, architecture, prompt-design, selection, integration
+```
+
+---
+
 ## Development Setup
 
 ```bash
