@@ -1,6 +1,6 @@
 {
   "name": "@llnvd/openclaw-url-guard",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "OpenClaw plugin for URL allowlisting/blocklisting in web_fetch and web_search tools",
   "license": "MIT",
   "repository": {
@@ -32,6 +32,7 @@
   "files": [
     "dist/src",
     "LICENSE",
+    "openclaw.plugin.json",
     "README.md"
   ],
   "scripts": {

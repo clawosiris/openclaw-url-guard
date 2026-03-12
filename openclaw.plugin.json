@@ -5,11 +5,11 @@
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
+    "required": ["mode"],
     "properties": {
       "mode": {
         "type": "string",
-        "enum": ["allowlist", "blocklist", "hybrid"],
-        "default": "allowlist"
+        "enum": ["allowlist", "blocklist", "hybrid"]
       },
       "allowlist": {
         "type": "array",
@@ -20,64 +20,72 @@
         "items": { "type": "string" }
       },
       "blockPrivateIps": {
-        "type": "boolean",
-        "default": true
+        "type": "boolean"
       },
       "ssrf": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
-          "validateDns": {
-            "type": "boolean",
-            "default": true,
-            "description": "Resolve DNS and validate IPs before requests"
-          },
-          "dnsTimeoutMs": {
-            "type": "number",
-            "default": 5000,
-            "description": "DNS resolution timeout in milliseconds"
-          },
-          "validateRedirects": {
-            "type": "boolean",
-            "default": true,
-            "description": "Validate each redirect hop against policy"
-          },
-          "maxRedirects": {
-            "type": "number",
-            "default": 10,
-            "description": "Maximum number of redirects to follow"
-          },
-          "allowProtocolDowngrade": {
-            "type": "boolean",
-            "default": false,
-            "description": "Allow HTTPS to HTTP redirects"
-          }
+          "validateDns": { "type": "boolean" },
+          "dnsTimeoutMs": { "type": "number", "minimum": 1 },
+          "validateRedirects": { "type": "boolean" },
+          "maxRedirects": { "type": "number", "minimum": 0 },
+          "allowProtocolDowngrade": { "type": "boolean" }
         }
       },
       "threatFeeds": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "urlhaus": { "type": "boolean" },
-          "mode": { 
+          "mode": {
             "type": "string",
-            "enum": ["fail-open", "fail-closed"],
-            "default": "fail-open"
+            "enum": ["fail-open", "fail-closed"]
           }
         }
       },
       "scoring": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "enabled": { "type": "boolean" },
-          "defaultScore": { "type": "number" },
-          "minScore": { "type": "number" },
+          "defaultScore": { "type": "number", "minimum": -10, "maximum": 10 },
+          "minScore": { "type": "number", "minimum": -10, "maximum": 10 },
           "rules": {
             "type": "array",
             "items": {
               "type": "object",
+              "additionalProperties": false,
+              "required": ["domain", "score"],
               "properties": {
                 "domain": { "type": "string" },
-                "score": { "type": "number" },
+                "score": { "type": "number", "minimum": -10, "maximum": 10 },
                 "reason": { "type": "string" }
+              }
+            }
+          },
+          "feedScores": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "urlhaus": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "online": { "type": "number", "minimum": -10, "maximum": 10 },
+                  "offline": { "type": "number", "minimum": -10, "maximum": 10 }
+                }
+              },
+              "spamhaus": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "botnet_cc": { "type": "number", "minimum": -10, "maximum": 10 },
+                  "phishing_domain": { "type": "number", "minimum": -10, "maximum": 10 },
+                  "spammer_domain": { "type": "number", "minimum": -10, "maximum": 10 },
+                  "abused_redirector": { "type": "number", "minimum": -10, "maximum": 10 },
+                  "abused_legit_*": { "type": "number", "minimum": -10, "maximum": 10 }
+                }
               }
             }
           }
@@ -85,6 +93,7 @@
       },
       "logging": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "enabled": { "type": "boolean" },
           "logBlocked": { "type": "boolean" },
