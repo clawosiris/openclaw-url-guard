@@ -1,4 +1,6 @@
-import type { UrlGuardConfig } from './types';
+import { existsSync, realpathSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
+import type { UrlGuardConfig, WorkspacePolicyOverride } from './types';
 
 export const RECOMMENDED_ALLOWLIST = [
   'docs.python.org',
@@ -148,6 +150,27 @@ export const configSchema = {
         verboseErrors: { type: 'boolean' },
       },
     },
+    workspaces: {
+      type: 'object',
+      propertyNames: {
+        type: 'string',
+        pattern: '^/',
+      },
+      additionalProperties: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          allowlist: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+          blocklist: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -169,7 +192,65 @@ function normalizePatternList(values: string[] | undefined): string[] {
   );
 }
 
-export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardConfig {
+function normalizeWorkspaceOverride(
+  workspace: WorkspacePolicyOverride | undefined
+): WorkspacePolicyOverride | undefined {
+  if (!workspace) {
+    return undefined;
+  }
+
+  return {
+    allowlist: workspace.allowlist ? normalizePatternList(workspace.allowlist) : undefined,
+    blocklist: workspace.blocklist ? normalizePatternList(workspace.blocklist) : undefined,
+  };
+}
+
+export function normalizeWorkspacePath(workspacePath: string): string {
+  const resolvedPath = resolve(workspacePath).replace(/\/+$/, '') || '/';
+
+  try {
+    return realpathSync(resolvedPath).replace(/\/+$/, '') || '/';
+  } catch {
+    return resolvedPath;
+  }
+}
+
+export function validateWorkspaceConfig(
+  config: UrlGuardConfig | undefined,
+  logger?: { warn?: (message: string) => void }
+): void {
+  const workspaces = config?.workspaces;
+  if (!workspaces) {
+    return;
+  }
+
+  const normalizedPathSources = new Map<string, string>();
+
+  for (const workspacePath of Object.keys(workspaces)) {
+    if (!isAbsolute(workspacePath)) {
+      throw new Error(
+        `[url-guard] Workspace path must be absolute: ${workspacePath}`
+      );
+    }
+
+    const normalizedPath = normalizeWorkspacePath(workspacePath);
+    const existingSource = normalizedPathSources.get(normalizedPath);
+    if (existingSource) {
+      throw new Error(
+        `[url-guard] Workspace paths normalize to the same path: ${existingSource}, ${workspacePath} -> ${normalizedPath}`
+      );
+    }
+    normalizedPathSources.set(normalizedPath, workspacePath);
+
+    if (!existsSync(normalizedPath)) {
+      logger?.warn?.(
+        `[url-guard] Workspace path does not exist; policy will still be configured: ${normalizedPath}`
+      );
+    }
+  }
+}
+
+function normalizeGlobalConfig(config: UrlGuardConfig | undefined): UrlGuardConfig {
   const source = config ?? DEFAULT_CONFIG;
   const defaultScoring = DEFAULT_CONFIG.scoring;
   const sourceScoring = source.scoring;
@@ -256,5 +337,58 @@ export function normalizeConfig(config: UrlGuardConfig | undefined): UrlGuardCon
       logBlocked: source.logging?.logBlocked ?? DEFAULT_CONFIG.logging?.logBlocked,
       verboseErrors: source.logging?.verboseErrors ?? DEFAULT_CONFIG.logging?.verboseErrors,
     },
+  };
+}
+
+export function mergeWorkspaceConfig(
+  globalConfig: UrlGuardConfig,
+  workspaceOverride: WorkspacePolicyOverride,
+  logger?: { warn?: (message: string) => void }
+): UrlGuardConfig {
+  const normalizedWorkspace = normalizeWorkspaceOverride(workspaceOverride) ?? {};
+  const globalAllowlist = globalConfig.allowlist ?? [];
+  const globalBlocklist = globalConfig.blocklist ?? [];
+  const mergedAllowlist = normalizedWorkspace.allowlist
+    ? globalAllowlist.filter((entry) => normalizedWorkspace.allowlist?.includes(entry))
+    : globalAllowlist;
+
+  if (normalizedWorkspace.allowlist && mergedAllowlist.length === 0) {
+    logger?.warn?.(
+      '[url-guard] Workspace allowlist intersection is empty; workspace will block all allowlist-matched URLs'
+    );
+  }
+
+  return {
+    ...globalConfig,
+    allowlist: mergedAllowlist,
+    blocklist: Array.from(
+      new Set([...globalBlocklist, ...(normalizedWorkspace.blocklist ?? [])])
+    ),
+  };
+}
+
+export function normalizeConfig(
+  config: UrlGuardConfig | undefined,
+  logger?: { warn?: (message: string) => void }
+): UrlGuardConfig {
+  validateWorkspaceConfig(config, logger);
+
+  const normalizedConfig = normalizeGlobalConfig(config);
+  const workspaces = config?.workspaces;
+
+  if (!workspaces) {
+    return normalizedConfig;
+  }
+
+  const normalizedWorkspaces = Object.fromEntries(
+    Object.entries(workspaces).map(([workspacePath, workspaceConfig]) => [
+      normalizeWorkspacePath(workspacePath),
+      normalizeWorkspaceOverride(workspaceConfig) ?? {},
+    ])
+  );
+
+  return {
+    ...normalizedConfig,
+    workspaces: normalizedWorkspaces,
   };
 }

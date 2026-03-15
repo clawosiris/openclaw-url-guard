@@ -1,4 +1,10 @@
-import { configSchema, normalizeConfig } from './config';
+import { isAbsolute } from 'node:path';
+import {
+  configSchema,
+  mergeWorkspaceConfig,
+  normalizeConfig,
+  normalizeWorkspacePath,
+} from './config';
 import {
   extractHostname,
   getBlockReason,
@@ -8,7 +14,7 @@ import {
 } from './filters/matcher';
 import { lookupUrlhaus } from './filters/urlhaus';
 import { calculateScore } from './scoring/engine';
-import type { FeedResults, UrlGuardConfig } from './types';
+import type { BeforeToolCallContext, FeedResults, UrlGuardConfig } from './types';
 import pkg from '../package.json';
 
 // Minimal types matching OpenClaw plugin API
@@ -22,14 +28,6 @@ interface PluginLogger {
 interface BeforeToolCallEvent {
   toolName: string;
   params: Record<string, unknown>;
-  runId?: string;
-  toolCallId?: string;
-}
-
-interface BeforeToolCallContext {
-  agentId?: string;
-  sessionKey?: string;
-  sessionId?: string;
   runId?: string;
   toolCallId?: string;
 }
@@ -58,6 +56,46 @@ const GUARDED_TOOLS = new Set(['web_fetch', 'web_search']);
 
 function sanitizeForLog(input: string): string {
   return input.replace(/[\x00-\x1F\x7F]/g, '').slice(0, 2048);
+}
+
+function getEffectiveConfig(
+  config: UrlGuardConfig,
+  workspacePath: string | undefined,
+  cache: Map<string, UrlGuardConfig>,
+  logger: PluginLogger
+): UrlGuardConfig {
+  if (!workspacePath) {
+    logger.debug?.('[url-guard] Workspace context unavailable; using global policy');
+    return config;
+  }
+
+  if (!isAbsolute(workspacePath)) {
+    logger.warn?.(
+      `[url-guard] Ignoring non-absolute workspace path ${sanitizeForLog(workspacePath)}; using global policy`
+    );
+    return config;
+  }
+
+  const normalizedWorkspacePath = normalizeWorkspacePath(workspacePath);
+  const cachedConfig = cache.get(normalizedWorkspacePath);
+  if (cachedConfig) {
+    return cachedConfig;
+  }
+
+  const workspaceOverride = config.workspaces?.[normalizedWorkspacePath];
+  const effectiveConfig = workspaceOverride
+    ? mergeWorkspaceConfig(config, workspaceOverride, logger)
+    : config;
+
+  cache.set(normalizedWorkspacePath, effectiveConfig);
+
+  if (!workspaceOverride) {
+    logger.debug?.(
+      `[url-guard] No workspace policy matched ${sanitizeForLog(normalizedWorkspacePath)}; using global policy`
+    );
+  }
+
+  return effectiveConfig;
 }
 
 /**
@@ -146,7 +184,8 @@ const plugin = {
   configSchema,
 
   register(api: OpenClawPluginApi) {
-    const config = normalizeConfig(api.pluginConfig as UrlGuardConfig | undefined);
+    const config = normalizeConfig(api.pluginConfig as UrlGuardConfig | undefined, api.logger);
+    const workspaceConfigCache = new Map<string, UrlGuardConfig>();
 
     api.logger.info(`[url-guard] Registering URL Guard plugin v${pkg.version}`);
     api.logger.info(
@@ -168,7 +207,7 @@ const plugin = {
     }
 
     // Register the before_tool_call hook to intercept web_fetch and web_search
-    api.on('before_tool_call', async (event, _ctx) => {
+    api.on('before_tool_call', async (event, ctx) => {
       // Only intercept guarded tools
       if (!GUARDED_TOOLS.has(event.toolName)) {
         return;
@@ -181,8 +220,15 @@ const plugin = {
         return;
       }
 
+      const effectiveConfig = getEffectiveConfig(
+        config,
+        ctx.workspacePath,
+        workspaceConfigCache,
+        api.logger
+      );
+
       // Check the URL against our policy
-      const result = await checkUrl(url, config, api.logger);
+      const result = await checkUrl(url, effectiveConfig, api.logger);
 
       if (!result.allowed) {
         api.logger.info?.(
@@ -206,4 +252,4 @@ const plugin = {
 export default plugin;
 
 // Export internals for testing
-export { checkUrl, GUARDED_TOOLS };
+export { checkUrl, GUARDED_TOOLS, getEffectiveConfig };

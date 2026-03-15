@@ -94,6 +94,11 @@ export interface SsrfConfig {
   allowProtocolDowngrade?: boolean;
 }
 
+export interface WorkspacePolicyOverride {
+  allowlist?: string[];
+  blocklist?: string[];
+}
+
 export interface UrlGuardConfig {
   mode: UrlGuardMode;
   allowlist?: string[];
@@ -103,6 +108,16 @@ export interface UrlGuardConfig {
   threatFeeds?: ThreatFeedsConfig;
   scoring?: ScoringConfig;
   logging?: LoggingConfig;
+  workspaces?: Record<string, WorkspacePolicyOverride>;
+}
+
+export interface BeforeToolCallContext {
+  agentId?: string;
+  sessionKey?: string;
+  sessionId?: string;
+  runId?: string;
+  toolCallId?: string;
+  workspacePath?: string;
 }
 
 export interface WebFetchParams {
