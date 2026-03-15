@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  test-npm-install:
+    name: Test npm Install Flow
+    runs-on: codeberg-small
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: https://code.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install OpenClaw CLI
+        run: npm install -g openclaw
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Publish to npm (dry run for validation)
+        run: npm publish --dry-run
+
+      - name: Test plugin install flow
+        run: |
+          # Create isolated test profile
+          PROFILE="ci-release-test-$$"
+          mkdir -p ~/.openclaw-$PROFILE
+          
+          # Create minimal config
+          cat > ~/.openclaw-$PROFILE/openclaw.json << 'EOF'
+          {
+            "gateway": {
+              "mode": "local",
+              "bind": "loopback",
+              "port": 19999
+            }
+          }
+          EOF
+          
+          # Install from local build (simulates post-publish state)
+          openclaw --profile $PROFILE plugins install "$(pwd)"
+          
+          # Verify plugin is listed
+          openclaw --profile $PROFILE plugins list 2>&1 | grep -q "openclaw-url-guard" || {
+            echo "ERROR: Plugin not found after install"
+            exit 1
+          }
+          
+          # Verify plugin loads correctly
+          openclaw --profile $PROFILE plugins list 2>&1 | grep -q "url-guard.*Registering" || {
+            echo "ERROR: Plugin did not register hooks"
+            exit 1
+          }
+          
+          # Cleanup
+          rm -rf ~/.openclaw-$PROFILE
+          echo "✓ Plugin install flow verified"
+        env:
+          INTEGRATION_TESTS: "true"
+
+  create-release:
+    name: Create Release
+    runs-on: codeberg-tiny
+    needs: [test-npm-install]
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Create release notes
+        run: |
+          # Extract changelog for this version
+          VERSION="${{ steps.version.outputs.version }}"
+          awk "/## \[$VERSION\]/,/## \[/" CHANGELOG.md | head -n -1 > release-notes.md
+          
+          if [ ! -s release-notes.md ]; then
+            echo "Release v$VERSION" > release-notes.md
+          fi
+
+      - name: Create Forgejo Release
+        uses: https://code.forgejo.org/actions/forgejo-release@v2
+        with:
+          direction: upload
+          release-dir: ./
+          release-notes: release-notes.md
+          token: ${{ secrets.RELEASE_TOKEN }}
+          tag: ${{ github.ref_name }}
