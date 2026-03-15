@@ -128,6 +128,33 @@ SSRF protections are enabled by default. Configure if needed:
 - `validateRedirects`: Validate each redirect hop against policy + DNS
 - `allowProtocolDowngrade`: Allow HTTPS → HTTP redirects (not recommended)
 
+### Per-Workspace Policies
+
+Different workspaces can have different URL policies. Workspace policies are **restrictive-only** — they can tighten but never loosen the global policy:
+
+```json
+{
+  "mode": "allowlist",
+  "allowlist": ["github.com", "docs.python.org"],
+  "blocklist": ["malware.com"],
+  "workspaces": {
+    "/home/user/fintech-project": {
+      "allowlist": ["api.stripe.com"]
+    },
+    "/home/user/research": {
+      "blocklist": ["competitor.com"]
+    }
+  }
+}
+```
+
+- **Allowlist intersection** — Workspace restricts global (only domains in BOTH allowed)
+- **Blocklist union** — Workspace extends global (domains in EITHER blocked)
+- **Exact path matching** — Policies apply to exact paths, not subdirectories
+- **Mode inherited** — Workspaces cannot change the global mode
+
+See [Configuration](./docs/configuration.md#per-workspace-policies) for details.
+
 ### Trust Scoring
 
 Optional scoring system for fine-grained control:

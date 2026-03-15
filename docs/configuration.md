@@ -10,6 +10,7 @@ interface UrlGuardConfig {
   allowlist?: string[];
   blocklist?: string[];
   blockPrivateIps?: boolean;
+  workspaces?: Record<string, WorkspacePolicyOverride>;
   ssrf?: {
     validateDns?: boolean;
     dnsTimeoutMs?: number;
@@ -259,3 +260,103 @@ plugins:
             score: -4
             reason: newly observed domain
 ```
+
+## Per-Workspace Policies
+
+Different workspaces (projects) can have different URL policies. Workspace policies use **restrictive merge** semantics — they can only tighten, never loosen, the global policy.
+
+### Workspace Policy Shape
+
+```ts
+interface WorkspacePolicyOverride {
+  allowlist?: string[];  // Intersects with global (restricts)
+  blocklist?: string[];  // Unions with global (extends)
+}
+```
+
+**Key behaviors:**
+
+- **Mode is inherited** — Workspaces always use the global `mode`. You cannot change a workspace from `allowlist` to `blocklist`.
+- **Allowlist intersection** — Workspace allowlist restricts the global allowlist (only domains in BOTH are allowed).
+- **Blocklist union** — Workspace blocklist extends the global blocklist (domains in EITHER are blocked).
+- **Exact path matching** — Policies apply to the exact configured workspace path only, not subdirectories.
+
+### Path Matching Behavior
+
+Workspace policies use **exact path matching**:
+
+| Configured Path | Agent workspacePath | Policy Applied |
+|-----------------|---------------------|----------------|
+| `/projects/secure` | `/projects/secure` | ✅ Workspace policy |
+| `/projects/secure` | `/projects/secure/subdir` | ❌ Global policy (no match) |
+| `/projects/secure` | `/projects/other` | ❌ Global policy (no match) |
+
+This is a security-first design: subdirectories do not automatically inherit parent workspace policies. If you need to cover subdirectories, configure each path explicitly or structure your workspaces accordingly.
+
+### Path Normalization
+
+Workspace paths are normalized before matching:
+
+- Symlinks are resolved via `realpathSync()`
+- Trailing slashes are removed
+- Relative paths are rejected (must be absolute)
+
+If two configured paths normalize to the same realpath (e.g., a symlink and its target), config validation throws an error.
+
+### Example: Per-Workspace Policies
+
+```yaml
+plugins:
+  - name: "@llnvd/openclaw-url-guard"
+    config:
+      # Global policy (security floor)
+      mode: allowlist
+      allowlist:
+        - github.com
+        - docs.python.org
+        - developer.mozilla.org
+      blocklist:
+        - malware.com
+      
+      # Per-workspace overrides
+      workspaces:
+        # Fintech project: strict allowlist
+        /home/user/fintech-project:
+          allowlist:
+            - api.stripe.com
+            - docs.stripe.com
+          # Result: only api.stripe.com and docs.stripe.com allowed
+          # (intersection with global removes github.com, docs.python.org, etc.)
+        
+        # Research project: add competitor to blocklist
+        /home/user/research:
+          blocklist:
+            - competitor.com
+          # Result: blocklist is [malware.com, competitor.com]
+          # (union extends global blocklist)
+```
+
+### Warnings and Diagnostics
+
+The plugin logs warnings for:
+
+- **Non-existent workspace paths** — Policy is still configured, but warns at startup
+- **Empty allowlist intersection** — When workspace allowlist has no overlap with global, all URLs are blocked
+- **Relative runtime paths** — If `workspacePath` from hook context is relative, falls back to global policy with warning
+
+### Security Considerations
+
+Workspace policies are designed to be **restrictive-only**:
+
+- ✅ Workspace can ADD domains to blocklist (more blocking)
+- ✅ Workspace can REMOVE domains from allowlist (less access)
+- ❌ Workspace CANNOT add domains to allowlist (no expansion)
+- ❌ Workspace CANNOT remove domains from blocklist (no unblocking)
+- ❌ Workspace CANNOT change mode (no policy relaxation)
+
+This prevents:
+- Malicious repos with permissive `.url-guard.yaml` files (not supported)
+- Agents manipulating workspace config to loosen restrictions
+- Supply chain attacks via cloned repos
+
+All workspace policies are configured in the gateway config, which only administrators can modify.
