@@ -1,0 +1,17 @@
+export const REFERENCE_DOMAINS = [
+  'en.wikipedia.org',
+  '*.wikipedia.org',
+  'stackoverflow.com',
+  '*.stackexchange.com',
+  'w3.org',
+  'w3schools.com',
+  'json.org',
+  'yaml.org',
+  'semver.org',
+  'conventionalcommits.org',
+  'keepachangelog.com',
+  'choosealicense.com',
+  'ietf.org',
+  'rfc-editor.org',
+  'cheatsheetseries.owasp.org',
+] as const;

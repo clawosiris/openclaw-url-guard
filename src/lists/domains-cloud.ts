@@ -1,0 +1,15 @@
+export const CLOUD_DOMAINS = [
+  'docs.aws.amazon.com',
+  'aws.amazon.com',
+  'cloud.google.com',
+  'developers.google.com',
+  'azure.microsoft.com',
+  'learn.microsoft.com',
+  'docs.digitalocean.com',
+  'docs.cloudflare.com',
+  'vercel.com',
+  'docs.netlify.com',
+  'fly.io',
+  'render.com',
+  'railway.app',
+] as const;

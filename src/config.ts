@@ -1,14 +1,14 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
-import type { UrlGuardConfig, WorkspacePolicyOverride } from './types';
+import { PRESETS, resolveAllowlist, resolveBlocklist } from './lists/presets';
+import type {
+  UrlGuardConfig,
+  UrlGuardConfigInput,
+  WorkspacePolicyOverride,
+  WorkspacePolicyOverrideInput,
+} from './types';
 
-export const RECOMMENDED_ALLOWLIST = [
-  'docs.python.org',
-  'developer.mozilla.org',
-  'en.wikipedia.org',
-  'github.com',
-  'stackoverflow.com',
-] as const;
+export const RECOMMENDED_ALLOWLIST = PRESETS.minimal;
 
 const DEFAULT_CONFIG: UrlGuardConfig = {
   mode: 'allowlist',
@@ -62,12 +62,10 @@ export const configSchema = {
       enum: ['allowlist', 'blocklist', 'hybrid'],
     },
     allowlist: {
-      type: 'array',
-      items: { type: 'string' },
+      oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
     },
     blocklist: {
-      type: 'array',
-      items: { type: 'string' },
+      oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
     },
     blockPrivateIps: {
       type: 'boolean',
@@ -161,12 +159,10 @@ export const configSchema = {
         additionalProperties: false,
         properties: {
           allowlist: {
-            type: 'array',
-            items: { type: 'string' },
+            oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
           },
           blocklist: {
-            type: 'array',
-            items: { type: 'string' },
+            oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
           },
         },
       },
@@ -182,18 +178,19 @@ function clampScore(value: number): number {
   return Math.max(-10, Math.min(10, Math.round(value)));
 }
 
-function normalizePatternList(values: string[] | undefined): string[] {
-  if (!values) {
+function normalizePatternList(values: string | string[] | undefined): string[] {
+  if (values === undefined) {
     return [];
   }
 
+  const list = typeof values === 'string' ? [values] : values;
   return Array.from(
-    new Set(values.map((value) => value.trim().toLowerCase()).filter((value) => value.length > 0))
+    new Set(list.map((value) => value.trim().toLowerCase()).filter((value) => value.length > 0))
   );
 }
 
 function normalizeWorkspaceOverride(
-  workspace: WorkspacePolicyOverride | undefined
+  workspace: WorkspacePolicyOverrideInput | undefined
 ): WorkspacePolicyOverride | undefined {
   if (!workspace) {
     return undefined;
@@ -216,7 +213,7 @@ export function normalizeWorkspacePath(workspacePath: string): string {
 }
 
 export function validateWorkspaceConfig(
-  config: UrlGuardConfig | undefined,
+  config: UrlGuardConfigInput | undefined,
   logger?: { warn?: (message: string) => void }
 ): void {
   const workspaces = config?.workspaces;
@@ -248,7 +245,10 @@ export function validateWorkspaceConfig(
   }
 }
 
-function normalizeGlobalConfig(config: UrlGuardConfig | undefined): UrlGuardConfig {
+function normalizeGlobalConfig(
+  config: UrlGuardConfigInput | undefined,
+  logger?: { warn?: (message: string) => void }
+): UrlGuardConfig {
   const source = config ?? DEFAULT_CONFIG;
   const defaultScoring = DEFAULT_CONFIG.scoring;
   const sourceScoring = source.scoring;
@@ -256,8 +256,12 @@ function normalizeGlobalConfig(config: UrlGuardConfig | undefined): UrlGuardConf
 
   return {
     mode: source.mode ?? DEFAULT_CONFIG.mode,
-    allowlist: normalizePatternList(source.allowlist ?? DEFAULT_CONFIG.allowlist),
-    blocklist: normalizePatternList(source.blocklist ?? DEFAULT_CONFIG.blocklist),
+    allowlist: normalizePatternList(
+      resolveAllowlist(source.allowlist ?? DEFAULT_CONFIG.allowlist, logger)
+    ),
+    blocklist: normalizePatternList(
+      resolveBlocklist(source.blocklist ?? DEFAULT_CONFIG.blocklist, logger)
+    ),
     blockPrivateIps: source.blockPrivateIps ?? DEFAULT_CONFIG.blockPrivateIps,
     ssrf: {
       validateDns: source.ssrf?.validateDns ?? DEFAULT_CONFIG.ssrf?.validateDns,
@@ -364,12 +368,12 @@ export function mergeWorkspaceConfig(
 }
 
 export function normalizeConfig(
-  config: UrlGuardConfig | undefined,
+  config: UrlGuardConfigInput | undefined,
   logger?: { warn?: (message: string) => void }
 ): UrlGuardConfig {
   validateWorkspaceConfig(config, logger);
 
-  const normalizedConfig = normalizeGlobalConfig(config);
+  const normalizedConfig = normalizeGlobalConfig(config, logger);
   const workspaces = config?.workspaces;
 
   if (!workspaces) {

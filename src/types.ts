@@ -99,6 +99,13 @@ export interface WorkspacePolicyOverride {
   blocklist?: string[];
 }
 
+export type PatternListInput = string | string[];
+
+export interface WorkspacePolicyOverrideInput {
+  allowlist?: PatternListInput;
+  blocklist?: PatternListInput;
+}
+
 export interface UrlGuardConfig {
   mode: UrlGuardMode;
   allowlist?: string[];
@@ -109,6 +116,18 @@ export interface UrlGuardConfig {
   scoring?: ScoringConfig;
   logging?: LoggingConfig;
   workspaces?: Record<string, WorkspacePolicyOverride>;
+}
+
+export interface UrlGuardConfigInput {
+  mode?: UrlGuardMode;
+  allowlist?: PatternListInput;
+  blocklist?: PatternListInput;
+  blockPrivateIps?: boolean;
+  ssrf?: SsrfConfig;
+  threatFeeds?: ThreatFeedsConfig;
+  scoring?: ScoringConfig;
+  logging?: LoggingConfig;
+  workspaces?: Record<string, WorkspacePolicyOverrideInput>;
 }
 
 export interface BeforeToolCallContext {

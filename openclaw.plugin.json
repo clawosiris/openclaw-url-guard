@@ -11,12 +11,22 @@
         "enum": ["allowlist", "blocklist", "hybrid"]
       },
       "allowlist": {
-        "type": "array",
-        "items": { "type": "string" }
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        ]
       },
       "blocklist": {
-        "type": "array",
-        "items": { "type": "string" }
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        ]
       },
       "blockPrivateIps": {
         "type": "boolean"
@@ -111,13 +121,23 @@
           "additionalProperties": false,
           "properties": {
             "allowlist": {
-              "type": "array",
-              "items": { "type": "string" },
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              ],
               "description": "Restricts global allowlist via intersection (more restrictive)"
             },
             "blocklist": {
-              "type": "array",
-              "items": { "type": "string" },
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              ],
               "description": "Extends global blocklist via union (more restrictive)"
             }
           }

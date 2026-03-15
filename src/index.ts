@@ -14,7 +14,12 @@ import {
 } from './filters/matcher';
 import { lookupUrlhaus } from './filters/urlhaus';
 import { calculateScore } from './scoring/engine';
-import type { BeforeToolCallContext, FeedResults, UrlGuardConfig } from './types';
+import type {
+  BeforeToolCallContext,
+  FeedResults,
+  UrlGuardConfig,
+  UrlGuardConfigInput,
+} from './types';
 import pkg from '../package.json';
 
 // Minimal types matching OpenClaw plugin API
@@ -184,7 +189,7 @@ const plugin = {
   configSchema,
 
   register(api: OpenClawPluginApi) {
-    const config = normalizeConfig(api.pluginConfig as UrlGuardConfig | undefined, api.logger);
+    const config = normalizeConfig(api.pluginConfig as UrlGuardConfigInput | undefined, api.logger);
     const workspaceConfigCache = new Map<string, UrlGuardConfig>();
 
     api.logger.info(`[url-guard] Registering URL Guard plugin v${pkg.version}`);
