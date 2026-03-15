@@ -23,10 +23,18 @@ tools, but they're guarded by your policy.
 ## Install
 
 ```bash
-npm install @llnvd/openclaw-url-guard
+openclaw plugins install @llnvd/openclaw-url-guard
 ```
 
-Or from git:
+Then restart the gateway:
+
+```bash
+openclaw gateway restart
+```
+
+### Development Install
+
+For local development or from git:
 
 ```bash
 git clone https://codeberg.org/llnvd/openclaw-url-guard.git
@@ -38,7 +46,7 @@ openclaw plugins install .
 
 ## Quick Start
 
-Add to your OpenClaw config (`~/.openclaw/openclaw.json`):
+After installation, configure the plugin in your OpenClaw config (`~/.openclaw/openclaw.json`):
 
 ```json
 {
@@ -48,15 +56,7 @@ Add to your OpenClaw config (`~/.openclaw/openclaw.json`):
         "enabled": true,
         "config": {
           "mode": "allowlist",
-          "allowlist": [
-            "docs.python.org",
-            "developer.mozilla.org",
-            "en.wikipedia.org",
-            "github.com",
-            "stackoverflow.com",
-            "*.stackexchange.com"
-          ],
-          "blockPrivateIps": true
+          "allowlist": "preset:developer"
         }
       }
     }
@@ -76,6 +76,41 @@ Restart the gateway and the plugin will automatically guard all `web_fetch` and 
 | `blocklist` | All URLs allowed except those matching the blocklist |
 | `hybrid` | URL must be in allowlist AND not in blocklist |
 
+### Domain Presets
+
+Use built-in presets for common use cases:
+
+```json
+{
+  "mode": "allowlist",
+  "allowlist": "preset:developer"
+}
+```
+
+Available presets:
+
+| Preset | Description |
+|--------|-------------|
+| `preset:minimal` | Original 5-domain list (docs.python.org, MDN, Wikipedia, GitHub, Stack Overflow) |
+| `preset:docs` | Documentation sites (25+ domains) |
+| `preset:code` | Code hosting (GitHub, GitLab, Codeberg, etc.) |
+| `preset:packages` | Package registries (npm, PyPI, crates.io, etc.) |
+| `preset:reference` | Reference sites (Wikipedia, Stack Overflow, W3C, etc.) |
+| `preset:cloud` | Cloud provider docs (AWS, GCP, Azure, etc.) |
+| `preset:ai` | AI/ML sites (OpenAI, Anthropic, Hugging Face, etc.) |
+| `preset:developer` | Union of docs + code + packages + reference (recommended) |
+| `preset:enterprise` | Developer + cloud |
+| `preset:threats` | Blocklist preset for known threats |
+
+Mix presets with custom domains:
+
+```json
+{
+  "mode": "allowlist",
+  "allowlist": ["preset:developer", "internal.company.com", "*.myorg.dev"]
+}
+```
+
 ### Basic Options
 
 ```json
@@ -87,7 +122,7 @@ Restart the gateway and the plugin will automatically guard all `web_fetch` and 
 }
 ```
 
-- **allowlist/blocklist**: Hostname patterns. Use `*.domain.com` for wildcard subdomains.
+- **allowlist/blocklist**: Hostname patterns, preset strings, or mixed arrays
 - **blockPrivateIps**: Block requests to private/internal IPs (default: `true`)
 
 ### Threat Feeds

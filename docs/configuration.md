@@ -1,14 +1,27 @@
 # Configuration
 
-`@llnvd/openclaw-url-guard` is configured under your OpenClaw plugin entry.
+`openclaw-url-guard` is configured under your OpenClaw plugin entry.
+
+## Installation
+
+```bash
+openclaw plugins install @llnvd/openclaw-url-guard
+openclaw gateway restart
+```
 
 ## Full Config Shape
 
 ```ts
+// Allowlist/blocklist can be:
+// - Single preset: "preset:developer"
+// - Array of domains: ["github.com", "docs.python.org"]
+// - Mixed: ["preset:developer", "custom.com"]
+type ListConfig = string | string[];
+
 interface UrlGuardConfig {
-  mode: 'allowlist' | 'blocklist' | 'hybrid';
-  allowlist?: string[];
-  blocklist?: string[];
+  mode?: 'allowlist' | 'blocklist' | 'hybrid';  // defaults to 'allowlist'
+  allowlist?: ListConfig;
+  blocklist?: ListConfig;
   blockPrivateIps?: boolean;
   workspaces?: Record<string, WorkspacePolicyOverride>;
   ssrf?: {
@@ -161,17 +174,61 @@ Allowed top-level keys:
 - `logging.logBlocked`
 - `logging.verboseErrors`
 
-## Example: Strict Allowlist
+## Example: Using Presets (Recommended)
 
 ```yaml
 plugins:
-  - name: "@llnvd/openclaw-url-guard"
-    config:
-      mode: allowlist
-      allowlist:
-        - docs.python.org
-        - developer.mozilla.org
-        - "*.wikipedia.org"
+  entries:
+    openclaw-url-guard:
+      enabled: true
+      config:
+        mode: allowlist
+        allowlist: "preset:developer"
+```
+
+Available presets:
+
+| Preset | Description |
+|--------|-------------|
+| `preset:minimal` | Original 5-domain list |
+| `preset:docs` | Documentation sites (25+ domains) |
+| `preset:code` | Code hosting platforms |
+| `preset:packages` | Package registries |
+| `preset:reference` | Reference sites |
+| `preset:cloud` | Cloud provider docs |
+| `preset:ai` | AI/ML sites |
+| `preset:developer` | Union of docs + code + packages + reference |
+| `preset:enterprise` | Developer + cloud |
+| `preset:threats` | Blocklist for known threats |
+
+## Example: Preset + Custom Domains
+
+```yaml
+plugins:
+  entries:
+    openclaw-url-guard:
+      enabled: true
+      config:
+        mode: allowlist
+        allowlist:
+          - "preset:developer"
+          - "internal.company.com"
+          - "*.myorg.dev"
+```
+
+## Example: Strict Allowlist (Manual)
+
+```yaml
+plugins:
+  entries:
+    openclaw-url-guard:
+      enabled: true
+      config:
+        mode: allowlist
+        allowlist:
+          - docs.python.org
+          - developer.mozilla.org
+          - "*.wikipedia.org"
 ```
 
 ## Example: Broad Blocklist
