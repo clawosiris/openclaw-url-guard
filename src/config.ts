@@ -55,7 +55,7 @@ const DEFAULT_CONFIG: UrlGuardConfig = {
 export const configSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['mode'],
+  required: [],
   properties: {
     mode: {
       type: 'string',
@@ -228,9 +228,7 @@ export function validateWorkspaceConfig(
 
   for (const workspacePath of Object.keys(workspaces)) {
     if (!isAbsolute(workspacePath)) {
-      throw new Error(
-        `[url-guard] Workspace path must be absolute: ${workspacePath}`
-      );
+      throw new Error(`[url-guard] Workspace path must be absolute: ${workspacePath}`);
     }
 
     const normalizedPath = normalizeWorkspacePath(workspacePath);
@@ -361,9 +359,7 @@ export function mergeWorkspaceConfig(
   return {
     ...globalConfig,
     allowlist: mergedAllowlist,
-    blocklist: Array.from(
-      new Set([...globalBlocklist, ...(normalizedWorkspace.blocklist ?? [])])
-    ),
+    blocklist: Array.from(new Set([...globalBlocklist, ...(normalizedWorkspace.blocklist ?? [])])),
   };
 }
 

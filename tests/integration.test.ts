@@ -15,7 +15,7 @@ describe('openclaw-url-guard integration tests', () => {
 
   it('should have valid configuration schema', () => {
     expect(plugin.configSchema).toHaveProperty('type', 'object');
-    expect(plugin.configSchema).toHaveProperty('required', ['mode']);
+    expect(plugin.configSchema).toHaveProperty('required', []);
     expect(plugin.configSchema).toHaveProperty('properties');
   });
 
