@@ -99,6 +99,30 @@
           "logBlocked": { "type": "boolean" },
           "verboseErrors": { "type": "boolean" }
         }
+      },
+      "workspaces": {
+        "type": "object",
+        "description": "Per-workspace URL policy overrides. Keys are absolute workspace paths.",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowlist": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Restricts global allowlist via intersection (more restrictive)"
+            },
+            "blocklist": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Extends global blocklist via union (more restrictive)"
+            }
+          }
+        }
       }
     }
   }

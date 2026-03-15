@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-03-15
+
+### Added
+- **Per-workspace URL policies** — Configure different URL restrictions for different project directories
+- `workspaces` config field for workspace-specific allowlist/blocklist overrides
+- Restrictive merge semantics: workspace can only tighten global policy (allowlist intersection, blocklist union)
+- Path normalization with symlink resolution
+- Duplicate workspace path detection (throws error if two paths normalize to same realpath)
+- Empty allowlist intersection warning
+- Runtime `workspacePath` validation (relative paths fall back to global policy)
+
+### Changed
+- Workspaces inherit global mode (mode override removed for security)
+- Renamed internal `_ctx` to `ctx` in hook handler
+
+### Security
+- Workspace policies cannot loosen global restrictions
+- Relative runtime paths rejected with warning
+- Configuration-only workspace policies (no file-based `.url-guard.yaml` to prevent supply chain attacks)
+
 ## [0.2.0] - 2026-03-08
 
 ### Added
@@ -34,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support for `web_fetch` and `web_search` tool filtering
 - Configuration via OpenClaw plugin config
 
-[Unreleased]: https://codeberg.org/llnvd/openclaw-url-guard/compare/v0.2.0...HEAD
+[Unreleased]: https://codeberg.org/llnvd/openclaw-url-guard/compare/v0.3.0...HEAD
+[0.3.0]: https://codeberg.org/llnvd/openclaw-url-guard/compare/v0.2.0...v0.3.0
 [0.2.0]: https://codeberg.org/llnvd/openclaw-url-guard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://codeberg.org/llnvd/openclaw-url-guard/releases/tag/v0.1.0

@@ -8,18 +8,19 @@
  * 3. Stop the gateway and clean up resources
  *
  * Design Principles:
- * - Isolation: Each test suite gets its own gateway instance
+ * - Isolation: Each test suite gets its own gateway instance via --profile
  * - Cleanup: Resources are cleaned up even on test failure
  * - Port management: Uses dynamic ports to avoid conflicts
  * - Process tracking: Tracks spawned processes for emergency cleanup
  */
 
-import { access } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import type { UrlGuardConfig } from '../../../src/types';
-import { generateGatewayConfigFile } from './config';
 
 /** Maximum time to wait for gateway to become healthy */
 const GATEWAY_START_TIMEOUT_MS = 30_000;
@@ -50,11 +51,6 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * Find an available port for the gateway to listen on.
- *
- * Uses the "port 0" technique: bind to port 0, let the OS assign
- * an available port, then close the socket and use that port.
- *
- * @returns An available port number
  */
 async function findFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -83,22 +79,14 @@ async function findFreePort(): Promise<number> {
 
 /**
  * Poll the gateway health endpoint until it responds.
- *
- * Uses exponential backoff to avoid hammering the endpoint
- * while the gateway is starting up.
- *
- * @param baseUrl - Gateway base URL
- * @param timeoutMs - Maximum time to wait
- * @throws If health check doesn't succeed within timeout
  */
 async function waitForHealthy(baseUrl: string, timeoutMs: number): Promise<void> {
   const startedAt = Date.now();
   let attempt = 0;
-  const healthPath = process.env.OPENCLAW_HEALTH_PATH ?? '/health';
 
   while (Date.now() - startedAt < timeoutMs) {
     try {
-      const response = await fetch(`${baseUrl}${healthPath}`);
+      const response = await fetch(`${baseUrl}/health`);
       if (response.status === 200) {
         return;
       }
@@ -117,23 +105,14 @@ async function waitForHealthy(baseUrl: string, timeoutMs: number): Promise<void>
 
 /**
  * Check if the openclaw binary is available in PATH.
- *
- * Called before spawning to provide a clear error message
- * if the binary is missing.
- *
- * @returns true if openclaw is available
  */
 export function hasOpenClawBinary(): boolean {
-  const probe = spawnSync('openclaw', ['--help'], { stdio: 'ignore' });
+  const probe = spawnSync('openclaw', ['--version'], { stdio: 'ignore' });
   return probe.status === 0;
 }
 
 /**
  * Stop a gateway process gracefully.
- *
- * Sends SIGTERM first, waits 2 seconds, then SIGKILL if needed.
- *
- * @param processRef - The child process to stop
  */
 async function stopProcess(processRef: ChildProcess): Promise<void> {
   if (processRef.killed || processRef.exitCode !== null) {
@@ -156,9 +135,6 @@ async function stopProcess(processRef: ChildProcess): Promise<void> {
 
 /**
  * Emergency cleanup: Kill all tracked processes.
- *
- * Called on process exit, SIGINT, and SIGTERM to ensure
- * spawned gateways don't outlive the test runner.
  */
 function cleanupTrackedProcesses(): void {
   for (const processRef of trackedProcesses) {
@@ -175,7 +151,6 @@ process.once('SIGTERM', cleanupTrackedProcesses);
 
 /**
  * Options for starting a gateway.
- * Extends UrlGuardConfig with additional test options.
  */
 export interface StartGatewayOptions extends UrlGuardConfig {
   /** Tools to deny at gateway level (for bypass protection testing) */
@@ -183,19 +158,21 @@ export interface StartGatewayOptions extends UrlGuardConfig {
 }
 
 /**
+ * Generate a unique profile name for test isolation.
+ */
+function generateProfileName(): string {
+  return `urlguard-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
  * Start an OpenClaw gateway with the specified plugin configuration.
  *
  * This function:
  * 1. Finds an available port
- * 2. Generates a config file with the plugin configured
- * 3. Spawns the openclaw gateway subprocess
+ * 2. Creates an isolated profile directory with custom config
+ * 3. Spawns the openclaw gateway subprocess using that profile
  * 4. Waits for the health endpoint to respond
  * 5. Returns an interface for interacting with the gateway
- *
- * @param options - Plugin configuration and test options
- * @returns Gateway instance with stop() method
- * @throws If openclaw binary is not available
- * @throws If gateway fails to start within timeout
  */
 export async function startGateway(options: StartGatewayOptions): Promise<GatewayInstance> {
   // Check prerequisites
@@ -209,31 +186,57 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
 
   // Find available port
   const port = await findFreePort();
-  const host = process.env.OPENCLAW_HOST ?? '127.0.0.1';
+  const host = '127.0.0.1';
   const baseUrl = `http://${host}:${port}`;
 
-  // Generate config file
-  const generatedConfig = await generateGatewayConfigFile({
-    pluginConfig,
-    port,
-    host,
-    toolsDeny,
-  });
+  // Create isolated profile using OpenClaw's --profile mechanism
+  // Profile directories are created at ~/.openclaw-<profileName>
+  const profileName = generateProfileName();
+  const homeDir = process.env.HOME ?? '/tmp';
+  const profileDir = join(homeDir, `.openclaw-${profileName}`);
+  await mkdir(profileDir, { recursive: true });
 
-  await access(generatedConfig.filePath);
+  // Get the plugin source directory (where openclaw.plugin.json is)
+  const pluginSourceDir = process.env.OPENCLAW_PLUGIN_PATH ?? process.cwd();
 
-  // Spawn gateway process
-  const args = [
-    'gateway',
-    '--config',
-    generatedConfig.filePath,
-    '--host',
-    host,
-    '--port',
-    String(port),
-  ];
+  // Generate config file using plugins.load.paths to explicitly load the plugin
+  const config = {
+    gateway: {
+      mode: 'local',
+      bind: 'loopback',
+      port,
+    },
+    plugins: {
+      load: {
+        paths: [pluginSourceDir],
+      },
+      allow: ['openclaw-url-guard'],
+      entries: {
+        'openclaw-url-guard': {
+          enabled: true,
+          config: pluginConfig,
+        },
+      },
+    },
+    ...(toolsDeny && toolsDeny.length > 0
+      ? { tools: { deny: toolsDeny } }
+      : {}),
+  };
+
+  const configPath = join(profileDir, 'openclaw.json');
+  await writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
+
+  // Also create minimal workspace structure
+  const workspaceDir = join(profileDir, 'workspace');
+  await mkdir(workspaceDir, { recursive: true });
+
+  // Spawn gateway process with isolated profile via --profile flag
+  const args = ['--profile', profileName, 'gateway', '--allow-unconfigured'];
   const processRef = spawn('openclaw', args, {
     stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+    },
   });
 
   trackedProcesses.add(processRef);
@@ -264,7 +267,7 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
   } catch (error) {
     await stopProcess(processRef);
     trackedProcesses.delete(processRef);
-    await generatedConfig.cleanup();
+    await rm(profileDir, { recursive: true, force: true });
     throw error;
   }
 
@@ -276,7 +279,7 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
     stop: async () => {
       await stopProcess(processRef);
       trackedProcesses.delete(processRef);
-      await generatedConfig.cleanup();
+      await rm(profileDir, { recursive: true, force: true });
     },
   };
 }
