@@ -96,7 +96,6 @@ jobs:
     timeout-minutes: 10
     # Only run on main branch pushes (not PRs)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    continue-on-error: true  # Don't fail the whole CI if gateway tests fail
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
@@ -107,8 +106,10 @@ jobs:
           node-version: "20"
 
       - name: Install OpenClaw CLI
-        run: npm install -g openclaw || echo "OpenClaw install failed, skipping gateway tests"
-        continue-on-error: true
+        run: npm install -g openclaw
+
+      - name: Verify OpenClaw installed
+        run: openclaw --version
 
       - name: Install dependencies
         run: npm ci
@@ -116,27 +117,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Check OpenClaw availability
-        id: check-openclaw
-        run: |
-          if command -v openclaw &> /dev/null; then
-            echo "available=true" >> $GITHUB_OUTPUT
-            openclaw --version
-          else
-            echo "available=false" >> $GITHUB_OUTPUT
-            echo "OpenClaw CLI not available, skipping integration tests"
-          fi
-
-      - name: Run integration tests with real gateway
-        if: steps.check-openclaw.outputs.available == 'true'
-        run: npm run test:integration
-        env:
-          INTEGRATION_TESTS: "true"
-        continue-on-error: true
-
       - name: Test plugin install flow
-        if: steps.check-openclaw.outputs.available == 'true'
-        continue-on-error: true
         run: |
           # Create isolated test profile
           PROFILE="ci-integration-test-$$"
@@ -154,17 +135,19 @@ jobs:
           EOF
           
           # Install from local build
-          openclaw --profile $PROFILE plugins install "$(pwd)" || {
-            echo "WARN: Plugin install failed (expected in CI without full openclaw setup)"
-            exit 0
+          openclaw --profile $PROFILE plugins install "$(pwd)"
+          
+          # Verify plugin is discovered
+          openclaw --profile $PROFILE plugins list 2>&1 | tee /tmp/plugins-output.txt
+          
+          # Check plugin appears in list
+          grep -q "openclaw-url-guard" /tmp/plugins-output.txt || {
+            echo "ERROR: Plugin not found in plugins list"
+            cat /tmp/plugins-output.txt
+            exit 1
           }
           
-          # Verify plugin loads
-          openclaw --profile $PROFILE plugins list 2>&1 | grep -q "openclaw-url-guard" || {
-            echo "WARN: Plugin not found after install"
-            exit 0
-          }
+          echo "✓ Plugin install flow verified"
           
           # Cleanup
           rm -rf ~/.openclaw-$PROFILE
-          echo "✓ Plugin install flow verified"
