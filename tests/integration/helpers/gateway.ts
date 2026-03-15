@@ -3,21 +3,23 @@
  * @description Gateway lifecycle management for integration tests.
  *
  * This module provides helpers to:
- * 1. Start an OpenClaw gateway subprocess with custom config
- * 2. Wait for the gateway to become healthy
- * 3. Stop the gateway and clean up resources
+ * 1. Create an isolated OpenClaw profile
+ * 2. Install the plugin via `openclaw plugins install`
+ * 3. Start an OpenClaw gateway subprocess with custom config
+ * 4. Wait for the gateway to become healthy
+ * 5. Stop the gateway and clean up resources
  *
  * Design Principles:
- * - Isolation: Each test suite gets its own gateway instance via --profile
+ * - Isolation: Each test suite gets its own profile via --profile
+ * - Real install: Uses `openclaw plugins install` for realistic testing
  * - Cleanup: Resources are cleaned up even on test failure
  * - Port management: Uses dynamic ports to avoid conflicts
  * - Process tracking: Tracks spawned processes for emergency cleanup
  */
 
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import type { UrlGuardConfig } from '../../../src/types';
@@ -36,6 +38,8 @@ export interface GatewayInstance {
   baseUrl: string;
   /** Port the gateway is listening on */
   port: number;
+  /** Profile name for this instance */
+  profileName: string;
   /** Get accumulated stdout/stderr logs */
   getLogs: () => string;
   /** Stop the gateway and clean up resources */
@@ -155,6 +159,12 @@ process.once('SIGTERM', cleanupTrackedProcesses);
 export interface StartGatewayOptions extends UrlGuardConfig {
   /** Tools to deny at gateway level (for bypass protection testing) */
   toolsDeny?: string[];
+  /**
+   * Plugin source: 'npm' installs from npm registry, 'local' uses plugins.load.paths.
+   * Default: 'local' for faster iteration during development.
+   * Set INTEGRATION_TEST_NPM=true to test npm install flow.
+   */
+  pluginSource?: 'npm' | 'local';
 }
 
 /**
@@ -165,14 +175,30 @@ function generateProfileName(): string {
 }
 
 /**
+ * Install the plugin via openclaw plugins install.
+ */
+function installPluginViaNpm(profileName: string, pluginSpec: string): void {
+  try {
+    execSync(`openclaw --profile ${profileName} plugins install ${pluginSpec}`, {
+      stdio: 'pipe',
+      timeout: 60_000,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to install plugin ${pluginSpec}: ${message}`);
+  }
+}
+
+/**
  * Start an OpenClaw gateway with the specified plugin configuration.
  *
  * This function:
  * 1. Finds an available port
  * 2. Creates an isolated profile directory with custom config
- * 3. Spawns the openclaw gateway subprocess using that profile
- * 4. Waits for the health endpoint to respond
- * 5. Returns an interface for interacting with the gateway
+ * 3. Optionally installs the plugin via npm
+ * 4. Spawns the openclaw gateway subprocess using that profile
+ * 5. Waits for the health endpoint to respond
+ * 6. Returns an interface for interacting with the gateway
  */
 export async function startGateway(options: StartGatewayOptions): Promise<GatewayInstance> {
   // Check prerequisites
@@ -182,7 +208,10 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
     );
   }
 
-  const { toolsDeny, ...pluginConfig } = options;
+  const { toolsDeny, pluginSource: explicitSource, ...pluginConfig } = options;
+
+  // Determine plugin source: explicit > env var > default to local
+  const useNpm = explicitSource === 'npm' || process.env.INTEGRATION_TEST_NPM === 'true';
 
   // Find available port
   const port = await findFreePort();
@@ -196,17 +225,27 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
   const profileDir = join(homeDir, `.openclaw-${profileName}`);
   await mkdir(profileDir, { recursive: true });
 
-  // Get the plugin source directory (where openclaw.plugin.json is)
-  const pluginSourceDir = process.env.OPENCLAW_PLUGIN_PATH ?? process.cwd();
+  // Create minimal workspace structure
+  const workspaceDir = join(profileDir, 'workspace');
+  await mkdir(workspaceDir, { recursive: true });
 
-  // Generate config file using plugins.load.paths to explicitly load the plugin
-  const config = {
-    gateway: {
-      mode: 'local',
-      bind: 'loopback',
-      port,
-    },
-    plugins: {
+  // Build plugins config based on source
+  let pluginsConfig: Record<string, unknown>;
+
+  if (useNpm) {
+    // For npm install, create minimal config first, then install
+    pluginsConfig = {
+      entries: {
+        'openclaw-url-guard': {
+          enabled: true,
+          config: pluginConfig,
+        },
+      },
+    };
+  } else {
+    // For local development, use plugins.load.paths
+    const pluginSourceDir = process.env.OPENCLAW_PLUGIN_PATH ?? process.cwd();
+    pluginsConfig = {
       load: {
         paths: [pluginSourceDir],
       },
@@ -217,18 +256,43 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
           config: pluginConfig,
         },
       },
+    };
+  }
+
+  // Generate config file
+  const config = {
+    gateway: {
+      mode: 'local',
+      bind: 'loopback',
+      port,
     },
-    ...(toolsDeny && toolsDeny.length > 0
-      ? { tools: { deny: toolsDeny } }
-      : {}),
+    plugins: pluginsConfig,
+    ...(toolsDeny && toolsDeny.length > 0 ? { tools: { deny: toolsDeny } } : {}),
   };
 
   const configPath = join(profileDir, 'openclaw.json');
   await writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
 
-  // Also create minimal workspace structure
-  const workspaceDir = join(profileDir, 'workspace');
-  await mkdir(workspaceDir, { recursive: true });
+  // Install plugin via npm if requested
+  if (useNpm) {
+    const pluginSpec = process.env.OPENCLAW_PLUGIN_NPM_SPEC ?? '@llnvd/openclaw-url-guard';
+    installPluginViaNpm(profileName, pluginSpec);
+
+    // Re-write config with plugin config after install (install may modify config)
+    const updatedConfig = {
+      ...config,
+      plugins: {
+        ...pluginsConfig,
+        entries: {
+          'openclaw-url-guard': {
+            enabled: true,
+            config: pluginConfig,
+          },
+        },
+      },
+    };
+    await writeFile(configPath, JSON.stringify(updatedConfig, null, 2), 'utf8');
+  }
 
   // Spawn gateway process with isolated profile via --profile flag
   const args = ['--profile', profileName, 'gateway', '--allow-unconfigured'];
@@ -275,6 +339,7 @@ export async function startGateway(options: StartGatewayOptions): Promise<Gatewa
   return {
     baseUrl,
     port,
+    profileName,
     getLogs: () => logs.join(''),
     stop: async () => {
       await stopProcess(processRef);
