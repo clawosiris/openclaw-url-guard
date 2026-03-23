@@ -8,7 +8,7 @@ Security code review (issue #15) identified three HIGH-severity SSRF bypass vuln
 
 3. **Redirect-chain SSRF**: Initial URL can be public but redirect to internal targets. Guard validates only the input URL with no post-redirect policy enforcement.
 
-Ref: https://codeberg.org/llnvd/openclaw-url-guard/issues/15
+Ref: https://github.com/clawosiris/openclaw-url-guard/issues/15
 
 ## What Changes
 

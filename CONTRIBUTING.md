@@ -53,7 +53,7 @@ Human-Role: conception, architecture, prompt-design, selection, integration
 
 ```bash
 # Clone the repository
-git clone https://codeberg.org/llnvd/openclaw-url-guard.git
+git clone https://github.com/clawosiris/openclaw-url-guard.git
 cd openclaw-url-guard
 
 # Install dependencies
@@ -238,7 +238,7 @@ For maintainers publishing a new release:
 2. [ ] Verify build: `npm run clean && npm run build`
 3. [ ] Dry-run publish: `npm pack` and inspect tarball contents
 4. [ ] Publish to npm: `npm publish --access public`
-5. [ ] Create release on Codeberg with changelog excerpt
+5. [ ] Create release on GitHub with changelog excerpt
 
 ### Post-release
 
@@ -248,4 +248,4 @@ For maintainers publishing a new release:
 
 ## Questions?
 
-Open an issue on [Codeberg](https://codeberg.org/llnvd/openclaw-url-guard/issues).
+Open an issue on [GitHub](https://github.com/clawosiris/openclaw-url-guard/issues).

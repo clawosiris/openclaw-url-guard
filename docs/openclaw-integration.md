@@ -24,7 +24,7 @@ npm install @llnvd/openclaw-url-guard
 ### From Git (development)
 
 ```bash
-git clone https://codeberg.org/llnvd/openclaw-url-guard.git
+git clone https://github.com/clawosiris/openclaw-url-guard.git
 cd openclaw-url-guard
 npm install
 npm run build

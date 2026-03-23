@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://codeberg.org/llnvd/openclaw-url-guard.git"
+    "url": "https://github.com/clawosiris/openclaw-url-guard.git"
   },
-  "homepage": "https://codeberg.org/llnvd/openclaw-url-guard",
+  "homepage": "https://github.com/clawosiris/openclaw-url-guard",
   "bugs": {
-    "url": "https://codeberg.org/llnvd/openclaw-url-guard/issues"
+    "url": "https://github.com/clawosiris/openclaw-url-guard/issues"
   },
   "keywords": [
     "openclaw",

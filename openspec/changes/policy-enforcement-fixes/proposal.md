@@ -6,7 +6,7 @@ Security review (issue #14) identified two HIGH priority policy bypass vulnerabi
 
 2. **web_search hook doesn't enforce URL policy**: The `before_tool_call` hook only checks `event.params.url`. Normal `web_search` calls use `query` parameter, not `url`, so the hook check is skipped entirely.
 
-Ref: https://codeberg.org/llnvd/openclaw-url-guard/issues/14
+Ref: https://github.com/clawosiris/openclaw-url-guard/issues/14
 
 ## What Changes
 

@@ -2,7 +2,7 @@
 
 Current E2E tests use a mock harness (`tests/e2e/harness.ts`) that simulates the OpenClaw runtime context. While this catches logic bugs in the plugin itself, it does not verify the plugin/gateway integration boundary: plugin loading, config schema validation, tool registration, the full request path (agent → plugin → native tool → response), or plugin lifecycle (init/cleanup). Integration bugs at this boundary could ship undetected.
 
-Ref: https://codeberg.org/llnvd/openclaw-url-guard/issues/9
+Ref: https://github.com/clawosiris/openclaw-url-guard/issues/9
 
 ## What Changes
 
