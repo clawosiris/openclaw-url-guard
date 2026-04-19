@@ -1,5 +1,16 @@
 # openclaw-url-guard
 
+> [!WARNING]
+> **Obsolete for current OpenClaw releases.**
+> OpenClaw now includes first-party protections that cover most of what this plugin was created
+> to address, including built-in `web_fetch` private-network blocking and redirect re-checks,
+> browser SSRF protections, tool policy allowlists/denylists, Responses URL allowlists, and
+> native Codex search domain allowlists.
+>
+> This repository is kept mainly for historical reference and experimentation. It is not
+> recommended for new deployments. If you need stricter outbound control, prefer core OpenClaw
+> security features plus a real outbound HTTP proxy.
+
 OpenClaw plugin that guards web tool access with hostname allowlist/blocklist policy.
 
 > ⚠️ **Disclaimer:** This project is a proof of concept (PoC). It is provided "as is" without
